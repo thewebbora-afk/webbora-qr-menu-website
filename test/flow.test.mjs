@@ -1,12 +1,12 @@
 // Local flow test: order -> running bill -> generate -> pay -> fresh bill,
-// plus admin auth, lockout and customer privacy checks.
-// Run: npm test   (uses in-memory storage; no Netlify needed)
+// plus admin auth, lockout, customer privacy and the Vercel adapter.
+// Run: npm test   (uses in-memory storage; no Vercel/Netlify needed)
 process.env.QR_STORAGE = "memory";
 process.env.ADMIN_PASSWORD = "test-admin-password";
 process.env.TABLE_COUNT = "8";
 
-const { default: handler } = await import("../netlify/functions/api.mjs");
-const { __resetMemory } = await import("../netlify/functions/_lib/store.mjs");
+const { default: handler } = await import("../lib/handler.mjs");
+const { __resetMemory } = await import("../lib/store.mjs");
 __resetMemory();
 
 let passed = 0;
@@ -17,7 +17,7 @@ function check(name, cond) {
 }
 
 async function call(method, path, { body, token, ip = "1.2.3.4" } = {}) {
-  const req = new Request(`https://example.netlify.app${path}`, {
+  const req = new Request(`https://example.vercel.app${path}`, {
     method,
     headers: {
       "content-type": "application/json",
@@ -83,5 +83,31 @@ check("after payment, next order starts a FRESH bill", o3.status === 201 && o3.d
 
 const status = await call("POST", "/api/admin/order-status", { token, body: { orderId: o3.data.order.id, status: "preparing" } });
 check("admin can move order to preparing", status.status === 200 && status.data.order.status === "preparing");
+
+console.log("vercel adapter (api/[...path].mjs)");
+const { default: vercelHandler } = await import("../api/[...path].mjs");
+async function vercelCall(method, path, body) {
+  const payload = body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0);
+  const req = {
+    method,
+    url: path,
+    headers: { host: "example.vercel.app", "x-forwarded-proto": "https", "x-forwarded-for": "7.7.7.7", "content-type": "application/json" },
+    async *[Symbol.asyncIterator]() { if (payload.length) yield payload; },
+  };
+  const res = {
+    statusCode: 0,
+    headers: {},
+    setHeader(k, v) { this.headers[k] = v; },
+    end(buf) { this.body = buf?.toString("utf8") || ""; },
+  };
+  await vercelHandler(req, res);
+  return { status: res.statusCode, data: JSON.parse(res.body || "{}") };
+}
+const vMenu = await vercelCall("GET", "/api/menu");
+check("vercel adapter serves menu", vMenu.status === 200 && vMenu.data.menu.length > 0);
+const vOrder = await vercelCall("POST", "/api/order", { table: 2, items: [{ id: "masala-chai", qty: 2 }] });
+check("vercel adapter places order for table 2 (2x49=98)", vOrder.status === 201 && vOrder.data.order.table === 2 && vOrder.data.order.total === 98);
+const vLogin = await vercelCall("POST", "/api/admin/login", { password: "test-admin-password" });
+check("vercel adapter admin login works", vLogin.status === 200 && Boolean(vLogin.data.token));
 
 console.log(`\nAll ${passed} checks passed.`);

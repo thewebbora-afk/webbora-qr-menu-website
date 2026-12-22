@@ -1,1 +1,19 @@
-{"dependencies":{"@netlify/blobs":"^8.1.0"},"description":"Sample QR table-ordering website (The Urban Fork demo) by WEBBORA — static frontend + Netlify Functions + Netlify Blobs.","engines":{"node":">=18"},"name":"webbora-qr-menu-website","private":true,"scripts":{"dev":"netlify dev","test":"node test/flow.test.mjs"},"type":"module","version":"1.0.0"}
+{
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0",
+    "@vercel/blob": "^3.0.1"
+  },
+  "description": "Sample QR table-ordering website (The Urban Fork demo) by WEBBORA \u2014 static frontend + serverless API (Vercel Functions + private Vercel Blob; Netlify also supported).",
+  "engines": {
+    "node": ">=18"
+  },
+  "name": "webbora-qr-menu-website",
+  "private": true,
+  "scripts": {
+    "dev": "vercel dev",
+    "dev:netlify": "netlify dev",
+    "test": "node test/flow.test.mjs"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}
