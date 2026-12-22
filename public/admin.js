@@ -20,7 +20,7 @@ function unlockAudio() {
   if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no audio */ } }
   if (audioCtx?.state === "suspended") audioCtx.resume().catch(() => {});
 }
-function tone(freq, start, dur, gainPeak = 0.6) {
+function tone(freq, start, dur, gainPeak = 0.9) {
   if (!audioCtx) return;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
@@ -38,9 +38,9 @@ async function chime(kind) {
   if (!audioCtx) return;
   if (audioCtx.state === "suspended") { try { await audioCtx.resume(); } catch { /* still locked */ } }
   if (kind === "waiter") { // bell: three bright rings
-    [0, 0.35, 0.7].forEach((t) => { tone(1568, t, 0.5); tone(2093, t, 0.35, 0.18); });
+    [0, 0.4, 0.8, 1.2, 1.6].forEach((t) => { tone(1568, t, 0.55); tone(2093, t, 0.4, 0.45); tone(1046, t, 0.55, 0.5); });
   } else { // new order: loud two-tone, three rounds so staff hear it
-    [0, 0.7, 1.4].forEach((t) => { tone(880, t, 0.4); tone(1318, t + 0.2, 0.5); });
+    [0, 0.7, 1.4, 2.1].forEach((t) => { tone(880, t, 0.45); tone(1318, t + 0.2, 0.55); tone(1760, t + 0.2, 0.4, 0.4); });
   }
 }
 function flashTitle(text) {
@@ -130,6 +130,7 @@ async function refresh() {
       const tables = newCalls.map((c) => `Table ${c.table}`).join(", ");
       showBanner(`🔔 Waiter called — ${tables}`);
       flashTitle(`🔔 Waiter called — ${tables}`);
+      showWaiterPopup(newCalls);
     }
     if (newOrders.length) {
       chime("order");
@@ -460,6 +461,35 @@ $("#add-item-form").addEventListener("submit", async (e) => {
     alert(`✓ "${data.item.name}" added to the menu. Add its photo from the Menu photos tab.`);
   } catch (err) {
     $("#add-error").textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---- Waiter demand popup ----
+let popupCallIds = [];
+function showWaiterPopup(calls) {
+  popupCallIds = calls.map((c) => c.id);
+  const tables = calls.map((c) => `Table No. ${c.table}`).join(", ");
+  $("#waiter-modal-title").textContent = `Waiter demand on ${tables}`;
+  $("#waiter-modal-text").textContent = calls.length > 1
+    ? "Customers are waiting for a waiter at these tables."
+    : "A customer is waiting for a waiter at this table.";
+  $("#waiter-modal").classList.remove("hidden");
+}
+function hideWaiterPopup() { $("#waiter-modal").classList.add("hidden"); popupCallIds = []; }
+$("#waiter-modal-close").addEventListener("click", hideWaiterPopup);
+$("#waiter-modal-done").addEventListener("click", async () => {
+  const btn = $("#waiter-modal-done");
+  btn.disabled = true;
+  try {
+    for (const id of popupCallIds) {
+      await api("/api/admin/waiter-done", { method: "POST", body: JSON.stringify({ callId: id }) });
+    }
+    hideWaiterPopup();
+    await refresh();
+  } catch (err) {
+    alert(err.message);
   } finally {
     btn.disabled = false;
   }

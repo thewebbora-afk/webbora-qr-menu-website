@@ -84,6 +84,18 @@
   <footer>WEBBORA — Websites That Work. Sample demo, not a live restaurant.</footer>
 </section>
 
+<div id="waiter-modal" class="modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="waiter-modal-title">
+  <div class="modal-card">
+    <div style="font-size:52px" aria-hidden="true">🔔</div>
+    <h2 id="waiter-modal-title">Waiter demand</h2>
+    <p id="waiter-modal-text"></p>
+    <div class="actions" style="justify-content:center">
+      <button class="btn gold big" id="waiter-modal-done">Done ✓</button>
+      <button class="btn ghost" id="waiter-modal-close">Close</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="/admin.js"></script>
 </body>
