@@ -174,3 +174,13 @@ check("day record includes GST collected", close2.data.record.gstCollected >= 5)
 const resetGst = await call("POST", "/api/admin/settings", { token, body: { gstPercent: 0 } });
 check("GST reset to 0", resetGst.status === 200 && resetGst.data.gstPercent === 0);
 console.log(`gst checks done (total suite now ${passed})`);
+console.log("reset");
+const unauthReset = await call("POST", "/api/admin/reset", { body: {} });
+check("unauth reset -> 401", unauthReset.status === 401);
+const reset = await call("POST", "/api/admin/reset", { token, body: {} });
+check("admin reset ok", reset.status === 200);
+const menuReset = await call("GET", "/api/menu");
+check("menu back to sheet/builtin prices, GST 0",
+  menuReset.data.gstPercent === 0 && menuReset.data.menu.find((m) => m.id === "paneer-tikka").price === 299);
+const stateReset = await call("GET", "/api/admin/state", { token });
+check("orders cleared by reset", stateReset.data.orders.length === 0 && stateReset.data.bills.length === 0);
