@@ -20,7 +20,7 @@ function unlockAudio() {
   if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no audio */ } }
   if (audioCtx?.state === "suspended") audioCtx.resume().catch(() => {});
 }
-function tone(freq, start, dur, gainPeak = 0.35) {
+function tone(freq, start, dur, gainPeak = 0.6) {
   if (!audioCtx) return;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
@@ -32,14 +32,15 @@ function tone(freq, start, dur, gainPeak = 0.35) {
   osc.connect(gain).connect(audioCtx.destination);
   osc.start(t); osc.stop(t + dur + 0.05);
 }
-function chime(kind) {
+async function chime(kind) {
   if (!soundOn) return;
   unlockAudio();
   if (!audioCtx) return;
+  if (audioCtx.state === "suspended") { try { await audioCtx.resume(); } catch { /* still locked */ } }
   if (kind === "waiter") { // bell: three bright rings
     [0, 0.35, 0.7].forEach((t) => { tone(1568, t, 0.5); tone(2093, t, 0.35, 0.18); });
-  } else { // new order: pleasant two-tone, twice
-    [0, 0.55].forEach((t) => { tone(880, t, 0.35); tone(1318, t + 0.18, 0.45); });
+  } else { // new order: loud two-tone, three rounds so staff hear it
+    [0, 0.7, 1.4].forEach((t) => { tone(880, t, 0.4); tone(1318, t + 0.2, 0.5); });
   }
 }
 function flashTitle(text) {
@@ -74,6 +75,7 @@ function esc(s) {
 
 async function login(e) {
   e.preventDefault();
+  unlockAudio(); // login tap is the user gesture that unlocks sound
   const btn = $("#login-btn");
   btn.disabled = true;
   $("#login-error").textContent = "";
@@ -321,6 +323,13 @@ $("#sound-toggle").addEventListener("click", () => {
   if (soundOn) { unlockAudio(); chime("order"); } // test sound so staff know it works
 });
 $("#print-qr")?.addEventListener("click", () => window.print());
+$("#sound-test").addEventListener("click", () => {
+  if (!soundOn) { soundOn = true; localStorage.setItem("adminSound", "on"); updateSoundBtn(); }
+  unlockAudio();
+  chime("order");
+  setTimeout(() => chime("waiter"), 2300);
+  showBanner("🔔 Test sound — order chime, then waiter bell. If you heard both, sound is ready.");
+});
 $("#logout").addEventListener("click", logout);
 
 // Returning staff with a still-valid session skip the gate.

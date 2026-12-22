@@ -219,7 +219,7 @@ $("#call-waiter").addEventListener("click", async () => {
   btn.disabled = true;
   status.textContent = "Calling waiter…";
   try {
-    const res = await fetch(`/api/table/${table}/call-waiter`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const res = await fetch("/api/call-waiter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ table }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Could not call the waiter. Please try again.");
     callCooldownUntil = Date.now() + 60000;
