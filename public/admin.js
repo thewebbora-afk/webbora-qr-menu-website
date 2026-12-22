@@ -252,9 +252,10 @@ document.addEventListener("click", async (e) => {
   const tab = e.target.closest("[data-tab]");
   if (tab) {
     document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === tab));
-    ["qr", "orders", "bills", "menu", "photos"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== tab.dataset.tab));
+    ["qr", "orders", "bills", "menu", "photos", "days"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== tab.dataset.tab));
     if (tab.dataset.tab === "photos") loadPhotos();
     if (tab.dataset.tab === "menu") loadMenuEditor();
+    if (tab.dataset.tab === "days") loadDayRecords();
     return;
   }
   try {
@@ -488,6 +489,43 @@ $("#waiter-modal-done").addEventListener("click", async () => {
     }
     hideWaiterPopup();
     await refresh();
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---- Day records: close day, view past summaries ----
+async function loadDayRecords() {
+  const box = $("#day-records");
+  try {
+    const data = await api("/api/admin/day-records");
+    box.innerHTML = data.records.length ? data.records.map((r) => `
+      <details class="card">
+        <summary style="cursor:pointer"><strong>${esc(r.date)}</strong> · ${r.totalOrders} orders · ${inr(r.totalSales)} sales</summary>
+        <p class="muted">Closed ${new Date(r.closedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
+        <h4 style="color:var(--green);margin:10px 0 4px">Per-table totals</h4>
+        <ul class="items">${Object.entries(r.perTable).sort((a,b)=>a[0]-b[0]).map(([t, amt]) => `<li>Table ${esc(t)} — ${inr(amt)}</li>`).join("") || "<li>No orders</li>"}</ul>
+        <h4 style="color:var(--green);margin:10px 0 4px">Items sold</h4>
+        <ul class="items">${r.itemsSold.map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.amount)}</li>`).join("") || "<li>Nothing sold</li>"}</ul>
+      </details>`).join("")
+      : `<div class="card muted">No closed days yet. Your first day summary will appear here after you close the day.</div>`;
+  } catch (err) {
+    box.innerHTML = `<div class="card muted">Day records could not load. ${esc(err.message)}</div>`;
+  }
+}
+$("#close-day").addEventListener("click", async () => {
+  if (!confirm("Close the day?\n\nToday's summary will be saved, and all orders, bills and waiter calls will be cleared for a fresh start.")) return;
+  const btn = $("#close-day");
+  btn.disabled = true;
+  try {
+    const data = await api("/api/admin/close-day", { method: "POST", body: "{}" });
+    knownOrderIds = new Set(); knownCallIds = new Set();
+    hideWaiterPopup();
+    await refresh();
+    await loadDayRecords();
+    alert(`✓ Day closed. ${data.record.date}: ${data.record.totalOrders} orders, ${inr(data.record.totalSales)} sales. New day started fresh.`);
   } catch (err) {
     alert(err.message);
   } finally {

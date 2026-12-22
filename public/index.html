@@ -48,6 +48,7 @@
       <button data-tab="bills">Table bills</button>
       <button data-tab="menu">Menu</button>
       <button data-tab="photos">Menu photos</button>
+      <button data-tab="days">Day records</button>
     </nav>
 
     <div id="tab-qr">
@@ -74,6 +75,15 @@
         <button class="btn gold big" type="submit" id="add-btn">Add item to menu</button>
       </form>
       <div class="list" id="menu-editor" style="margin-top:16px"><div class="card muted">Loading menu…</div></div>
+    </div>
+
+    <div id="tab-days" class="hidden">
+      <div class="card" style="margin-bottom:16px">
+        <h3 style="margin:0 0 6px;color:var(--green)">Close day / Start new day</h3>
+        <p class="muted">Saves today's summary (orders, sales, per-table totals, items sold), then clears orders, bills and waiter calls so tomorrow starts fresh. Menu and photos stay as they are.</p>
+        <button class="btn gold big" id="close-day" style="padding:15px 26px;font-size:17px;font-weight:700">🌙 Close day / Start new day</button>
+      </div>
+      <div class="list" id="day-records"><div class="card muted">Loading day records…</div></div>
     </div>
 
     <div id="tab-photos" class="hidden">

@@ -129,3 +129,26 @@ check("no inline event handlers (CSP-safe)", !tableJs.includes("onerror=") && !r
 check("no password/secret in client code", !/ADMIN_PASSWORD|SESSION_SECRET/.test(tableJs + adminJs));
 
 console.log(`\nAll ${passed} admin-menu/waiter/security checks passed.`);
+
+// ---- close day (separate state via fresh orders already placed above) ----
+console.log("close day");
+const unauthClose = await call("POST", "/api/admin/close-day", { body: {} });
+check("unauth close-day -> 401", unauthClose.status === 401);
+const unauthRecords = await call("GET", "/api/admin/day-records");
+check("unauth day-records -> 401", unauthRecords.status === 401);
+const before = await call("GET", "/api/admin/state", { token });
+const expectedSales = before.data.orders.reduce((s, o) => s + o.total, 0);
+const close = await call("POST", "/api/admin/close-day", { token, body: {} });
+check("close day saves record with totals",
+  close.status === 200 && close.data.record.totalOrders === before.data.orders.length &&
+  close.data.record.totalSales === expectedSales && /^\d{4}-\d{2}-\d{2}$/.test(close.data.record.date) &&
+  close.data.record.itemsSold.length > 0 && Object.keys(close.data.record.perTable).length > 0);
+const after = await call("GET", "/api/admin/state", { token });
+check("active orders/bills/calls cleared", after.data.orders.length === 0 && after.data.bills.length === 0 && after.data.waiterCalls.length === 0);
+const records = await call("GET", "/api/admin/day-records", { token });
+check("day record viewable in admin list", records.data.records.length === 1 && records.data.records[0].totalSales === expectedSales);
+const menuAfter = await call("GET", "/api/menu");
+check("menu survives close day (admin price kept)", menuAfter.data.menu.find((m) => m.id === "paneer-tikka").price === 319);
+const freshOrder = await call("POST", "/api/order", { body: { table: 1, items: [{ id: "masala-chai", qty: 1 }] } });
+check("new day ordering works fresh", freshOrder.status === 201 && freshOrder.data.billTotal === 49);
+console.log(`close-day checks done (total suite now ${passed})`);
