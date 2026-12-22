@@ -31,26 +31,49 @@
   <header class="topbar">
     <div class="wrap">
       <div class="brand">The Urban Fork<small>Staff admin · sample by WEBBORA</small></div>
-      <button class="btn ghost small" id="logout" style="color:var(--ivory);border-color:var(--ivory)">Log out</button>
+      <span style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn gold small" id="sound-toggle">🔊 Sound on</button>
+        <button class="btn ghost small" id="logout" style="color:var(--ivory);border-color:var(--ivory)">Log out</button>
+      </span>
     </div>
   </header>
   <main class="wrap">
+    <div class="alert-banner hidden" id="alert-banner" role="alert"></div>
+    <div id="waiter-calls"></div>
     <div class="stats" id="stats"></div>
     <nav class="tabs">
       <button data-tab="qr" class="active">Table QR codes</button>
       <button data-tab="orders">Live orders</button>
       <button data-tab="bills">Table bills</button>
+      <button data-tab="menu">Menu</button>
       <button data-tab="photos">Menu photos</button>
     </nav>
 
     <div id="tab-qr">
       <p class="muted">Print each QR and keep it on its table. Scanning opens that table's menu directly
-        (<code id="qr-example"></code>). <button class="btn ghost small no-print" onclick="window.print()">Print QR sheet</button></p>
+        (<code id="qr-example"></code>). <button class="btn ghost small no-print" id="print-qr">Print QR sheet</button></p>
       <div class="qr-grid" id="qr-grid"></div>
     </div>
 
     <div id="tab-orders" class="hidden"><div class="list" id="orders"></div></div>
     <div id="tab-bills" class="hidden"><div class="list" id="bills"></div></div>
+
+    <div id="tab-menu" class="hidden">
+      <p class="muted">Change prices, mark dishes sold out, delete dishes, or add new ones — customers see it right away. No sheet needed. After adding a dish, add its photo from the <strong>Menu photos</strong> tab.</p>
+      <form id="add-item-form" class="card add-item">
+        <h3 style="margin:0;color:var(--green)">＋ Add new item</h3>
+        <label>Dish name<input id="add-name" maxlength="80" required placeholder="e.g. Hakka Noodles"></label>
+        <label>Price (₹)<input id="add-price" type="number" min="1" max="100000" step="1" required placeholder="e.g. 199"></label>
+        <label>Category<input id="add-category" maxlength="40" list="category-list" placeholder="Pick or type a new category"><datalist id="category-list"></datalist></label>
+        <label>Veg / Non-veg
+          <select id="add-veg"><option value="">Not sure</option><option value="veg">● Veg</option><option value="nonveg">● Non-veg</option></select>
+        </label>
+        <label>Description (optional)<input id="add-desc" maxlength="200" placeholder="e.g. Wok-tossed noodles, crunchy veggies"></label>
+        <div class="error" id="add-error" role="alert"></div>
+        <button class="btn gold big" type="submit" id="add-btn">Add item to menu</button>
+      </form>
+      <div class="list" id="menu-editor" style="margin-top:16px"><div class="card muted">Loading menu…</div></div>
+    </div>
 
     <div id="tab-photos" class="hidden">
       <p class="muted">Tap <strong>Change photo</strong> under any dish, pick a photo from your phone gallery or camera — it shows on the customer menu right away. No sheet, no links.</p>

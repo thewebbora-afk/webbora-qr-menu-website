@@ -6,6 +6,57 @@ const inr = (n) => "₹" + n.toLocaleString("en-IN");
 let token = sessionStorage.getItem("adminToken") || "";
 let state = null;
 let pollTimer = null;
+let knownOrderIds = null; // null until first load (old items never chime)
+let knownCallIds = null;
+let soundOn = localStorage.getItem("adminSound") !== "off";
+let audioCtx = null;
+const BASE_TITLE = document.title;
+let titleTimer = null;
+
+function updateSoundBtn() {
+  $("#sound-toggle").textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
+}
+function unlockAudio() {
+  if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no audio */ } }
+  if (audioCtx?.state === "suspended") audioCtx.resume().catch(() => {});
+}
+function tone(freq, start, dur, gainPeak = 0.35) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = "sine"; osc.frequency.value = freq;
+  const t = audioCtx.currentTime + start;
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(gainPeak, t + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + dur + 0.05);
+}
+function chime(kind) {
+  if (!soundOn) return;
+  unlockAudio();
+  if (!audioCtx) return;
+  if (kind === "waiter") { // bell: three bright rings
+    [0, 0.35, 0.7].forEach((t) => { tone(1568, t, 0.5); tone(2093, t, 0.35, 0.18); });
+  } else { // new order: pleasant two-tone, twice
+    [0, 0.55].forEach((t) => { tone(880, t, 0.35); tone(1318, t + 0.18, 0.45); });
+  }
+}
+function flashTitle(text) {
+  clearInterval(titleTimer);
+  let on = false;
+  titleTimer = setInterval(() => { document.title = on ? BASE_TITLE : text; on = !on; }, 900);
+  setTimeout(() => { clearInterval(titleTimer); document.title = BASE_TITLE; }, 30000);
+}
+function showBanner(text) {
+  const b = $("#alert-banner");
+  b.textContent = text;
+  b.classList.remove("hidden");
+}
+document.addEventListener("click", () => { // any tap unlocks audio + stops flashing
+  if (soundOn) unlockAudio();
+  clearInterval(titleTimer); document.title = BASE_TITLE;
+});
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -55,16 +106,35 @@ function logout() {
 
 async function enterAdmin() {
   state = await api("/api/admin/state"); // throws if token invalid/expired
+  knownOrderIds = new Set(state.orders.map((o) => o.id));
+  knownCallIds = new Set((state.waiterCalls || []).map((c) => c.id));
+  updateSoundBtn();
   $("#gate").classList.add("hidden");
   $("#admin").classList.remove("hidden");
   render();
   clearInterval(pollTimer);
-  pollTimer = setInterval(refresh, 8000);
+  pollTimer = setInterval(refresh, 5000);
 }
 
 async function refresh() {
   try {
     state = await api("/api/admin/state");
+    const newOrders = state.orders.filter((o) => knownOrderIds && !knownOrderIds.has(o.id));
+    const newCalls = (state.waiterCalls || []).filter((c) => knownCallIds && !knownCallIds.has(c.id));
+    knownOrderIds = new Set(state.orders.map((o) => o.id));
+    knownCallIds = new Set((state.waiterCalls || []).map((c) => c.id));
+    if (newCalls.length) {
+      chime("waiter");
+      const tables = newCalls.map((c) => `Table ${c.table}`).join(", ");
+      showBanner(`🔔 Waiter called — ${tables}`);
+      flashTitle(`🔔 Waiter called — ${tables}`);
+    }
+    if (newOrders.length) {
+      chime("order");
+      const tables = newOrders.map((o) => `Table ${o.table}`).join(", ");
+      showBanner(`🧾 New order — ${tables}`);
+      flashTitle(`🧾 New order — ${tables}`);
+    }
     render();
   } catch {
     logout();
@@ -75,13 +145,29 @@ function render() {
   if (!state) return;
   const openBills = state.bills.filter((b) => b.status !== "paid");
   const liveOrders = state.orders.filter((o) => o.status !== "served");
+  renderWaiterCalls();
   $("#stats").innerHTML = `
+    <div class="stat"><b>${(state.waiterCalls || []).length}</b>Waiter calls</div>
     <div class="stat"><b>${liveOrders.length}</b>Live orders</div>
     <div class="stat"><b>${openBills.length} / ${state.tableCount}</b>Tables busy</div>
     <div class="stat"><b>${inr(openBills.reduce((s, b) => s + b.total, 0))}</b>Open bill total</div>`;
   renderQr();
   renderOrders();
   renderBills();
+}
+
+function renderWaiterCalls() {
+  const calls = state.waiterCalls || [];
+  $("#waiter-calls").innerHTML = calls.length
+    ? `<div class="waiter-box"><h2>🔔 Waiter called</h2>${calls.map((c) => `
+        <div class="row waiter-row">
+          <div><strong>Table ${c.table}</strong>
+            <div class="muted">${new Date(c.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</div>
+          </div>
+          <button class="btn gold" data-waiter-done="${c.id}">Done ✓</button>
+        </div>`).join("")}</div>`
+    : "";
+  if (!calls.length) $("#alert-banner").classList.add("hidden");
 }
 
 // Each QR encodes the FULL table URL, so scanning opens that table's
@@ -163,8 +249,9 @@ document.addEventListener("click", async (e) => {
   const tab = e.target.closest("[data-tab]");
   if (tab) {
     document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === tab));
-    ["qr", "orders", "bills", "photos"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== tab.dataset.tab));
+    ["qr", "orders", "bills", "menu", "photos"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== tab.dataset.tab));
     if (tab.dataset.tab === "photos") loadPhotos();
+    if (tab.dataset.tab === "menu") loadMenuEditor();
     return;
   }
   try {
@@ -184,6 +271,38 @@ document.addEventListener("click", async (e) => {
       await api("/api/admin/photo-remove", { method: "POST", body: JSON.stringify({ itemId: removeBtn.dataset.photoRemove }) });
       await loadPhotos();
     }
+    const waiterBtn = e.target.closest("[data-waiter-done]");
+    if (waiterBtn) {
+      waiterBtn.disabled = true;
+      await api("/api/admin/waiter-done", { method: "POST", body: JSON.stringify({ callId: Number(waiterBtn.dataset.waiterDone) }) });
+      await refresh();
+    }
+    const savePriceBtn = e.target.closest("[data-menu-save]");
+    if (savePriceBtn) {
+      const itemId = savePriceBtn.dataset.menuSave;
+      const input = document.querySelector(`[data-menu-price="${CSS.escape(itemId)}"]`);
+      savePriceBtn.disabled = true;
+      await api("/api/admin/menu-item", { method: "POST", body: JSON.stringify({ itemId, price: Number(input.value) }) });
+      await loadMenuEditor();
+    }
+    const availBtn = e.target.closest("[data-menu-avail]");
+    if (availBtn) {
+      availBtn.disabled = true;
+      await api("/api/admin/menu-item", { method: "POST", body: JSON.stringify({ itemId: availBtn.dataset.menuAvail, available: availBtn.dataset.next === "yes" }) });
+      await loadMenuEditor();
+    }
+    const delBtn = e.target.closest("[data-menu-delete]");
+    if (delBtn && confirm(`Delete "${delBtn.dataset.name}" from the menu?`)) {
+      delBtn.disabled = true;
+      await api("/api/admin/menu-delete", { method: "POST", body: JSON.stringify({ itemId: delBtn.dataset.menuDelete }) });
+      await loadMenuEditor();
+    }
+    const restoreBtn = e.target.closest("[data-menu-restore]");
+    if (restoreBtn) {
+      restoreBtn.disabled = true;
+      await api("/api/admin/menu-restore", { method: "POST", body: JSON.stringify({ itemId: restoreBtn.dataset.menuRestore }) });
+      await loadMenuEditor();
+    }
     const payBtn = e.target.closest("[data-bill-pay]");
     if (payBtn) {
       await api("/api/admin/bill-pay", { method: "POST", body: JSON.stringify({ billId: Number(payBtn.dataset.billPay) }) });
@@ -195,6 +314,13 @@ document.addEventListener("click", async (e) => {
 });
 
 $("#login-form").addEventListener("submit", login);
+$("#sound-toggle").addEventListener("click", () => {
+  soundOn = !soundOn;
+  localStorage.setItem("adminSound", soundOn ? "on" : "off");
+  updateSoundBtn();
+  if (soundOn) { unlockAudio(); chime("order"); } // test sound so staff know it works
+});
+$("#print-qr")?.addEventListener("click", () => window.print());
 $("#logout").addEventListener("click", logout);
 
 // Returning staff with a still-valid session skip the gate.
@@ -270,5 +396,62 @@ document.addEventListener("change", async (e) => {
     label.style.pointerEvents = "";
   } finally {
     input.value = "";
+  }
+});
+
+// ---- Menu editor: price / sold-out / delete / add, no sheet needed ----
+async function loadMenuEditor() {
+  const box = $("#menu-editor");
+  try {
+    const data = await api("/api/admin/menu");
+    const cats = [...new Set(data.menu.map((m) => m.category || "Menu"))];
+    $("#category-list").innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join("");
+    box.innerHTML = data.menu.map((item) => `
+      <div class="card menu-row${item.hidden ? " is-hidden-item" : ""}">
+        <div class="row">
+          <div>
+            <strong>${esc(item.name)}</strong>
+            ${typeof item.veg === "boolean" ? `<span class="veg ${item.veg ? "yes" : "no"}">${item.veg ? "● VEG" : "● NON-VEG"}</span>` : ""}
+            <div class="muted">${esc(item.category || "Menu")}${item.hidden ? " · deleted (not on customer menu)" : item.available === false ? " · sold out" : ""}</div>
+          </div>
+          <span class="price-edit">₹<input type="number" min="1" max="100000" step="1" value="${item.price}" data-menu-price="${esc(item.id)}" aria-label="Price of ${esc(item.name)}">
+          <button class="btn small" data-menu-save="${esc(item.id)}">Save price</button></span>
+        </div>
+        <div class="actions" style="margin-top:10px">
+          ${item.hidden
+            ? `<button class="btn gold small" data-menu-restore="${esc(item.id)}">Bring back</button>`
+            : `<button class="btn ghost small" data-menu-avail="${esc(item.id)}" data-next="${item.available === false ? "yes" : "no"}">${item.available === false ? "Mark available" : "Mark sold out"}</button>
+               <button class="btn ghost small danger" data-menu-delete="${esc(item.id)}" data-name="${esc(item.name)}">Delete item</button>`}
+        </div>
+      </div>`).join("") || `<div class="card muted">Menu is empty. Add your first item above.</div>`;
+  } catch (err) {
+    box.innerHTML = `<div class="card muted">Menu could not load. ${esc(err.message)}</div>`;
+  }
+}
+
+$("#add-item-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("#add-btn");
+  btn.disabled = true;
+  $("#add-error").textContent = "";
+  try {
+    const vegVal = $("#add-veg").value;
+    const data = await api("/api/admin/menu-add", {
+      method: "POST",
+      body: JSON.stringify({
+        name: $("#add-name").value,
+        price: Number($("#add-price").value),
+        category: $("#add-category").value,
+        description: $("#add-desc").value,
+        veg: vegVal === "veg" ? true : vegVal === "nonveg" ? false : null,
+      }),
+    });
+    e.target.reset();
+    await loadMenuEditor();
+    alert(`✓ "${data.item.name}" added to the menu. Add its photo from the Menu photos tab.`);
+  } catch (err) {
+    $("#add-error").textContent = err.message;
+  } finally {
+    btn.disabled = false;
   }
 });

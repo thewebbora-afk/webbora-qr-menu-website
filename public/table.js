@@ -54,7 +54,7 @@ function dishCard(d) {
       const qty = cart.get(d.id) || 0;
       const soldOut = d.available === false;
       const photo = d.photo_url
-        ? `<img class="dish-photo" src="${esc(d.photo_url)}" alt="${esc(d.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;dish-photo placeholder&quot; aria-hidden=&quot;true&quot;>🍽</div>'">`
+        ? `<img class="dish-photo" src="${esc(d.photo_url)}" alt="${esc(d.name)}" loading="lazy" data-photo-fallback>`
         : `<div class="dish-photo placeholder" aria-hidden="true">🍽</div>`;
       return `<div class="card dish${soldOut ? " sold-out" : ""}">
         ${photo}
@@ -66,8 +66,8 @@ function dishCard(d) {
           ${soldOut
             ? `<span class="pill">Sold out</span>`
             : qty === 0
-              ? `<button class="btn small" data-add="${d.id}">Add</button>`
-              : `<span class="qty"><button data-dec="${d.id}" aria-label="Remove one">−</button><strong>${qty}</strong><button data-add="${d.id}" aria-label="Add one">+</button></span>`}
+              ? `<button class="btn small" data-add="${esc(d.id)}">Add</button>`
+              : `<span class="qty"><button data-dec="${esc(d.id)}" aria-label="Remove one">−</button><strong>${qty}</strong><button data-add="${esc(d.id)}" aria-label="Add one">+</button></span>`}
         </div>
       </div>`;
 }
@@ -202,3 +202,32 @@ $("#order-more").addEventListener("click", () => show("menu-view"));
     $("#table-label").textContent = "Menu could not load. Please check your connection and refresh.";
   }
 })();
+
+// Broken dish photo -> placeholder (no inline handlers, CSP-safe).
+document.addEventListener("error", (e) => {
+  const img = e.target.closest?.("[data-photo-fallback]");
+  if (img) img.outerHTML = `<div class="dish-photo placeholder" aria-hidden="true">🍽</div>`;
+}, true);
+
+// ---- Call waiter ----
+let callCooldownUntil = 0;
+$("#call-waiter").addEventListener("click", async () => {
+  const btn = $("#call-waiter");
+  const status = $("#call-status");
+  if (!Number.isInteger(table) || table < 1) { status.textContent = "Please scan the QR code on your table first."; return; }
+  if (Date.now() < callCooldownUntil) return;
+  btn.disabled = true;
+  status.textContent = "Calling waiter…";
+  try {
+    const res = await fetch(`/api/table/${table}/call-waiter`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Could not call the waiter. Please try again.");
+    callCooldownUntil = Date.now() + 60000;
+    btn.textContent = "✓ Waiter called";
+    status.textContent = `Waiter has been called to Table ${table}. Please wait a moment.`;
+    setTimeout(() => { btn.disabled = false; btn.textContent = "🔔 Call waiter"; }, 60000);
+  } catch (err) {
+    status.textContent = err.message;
+    btn.disabled = false;
+  }
+});

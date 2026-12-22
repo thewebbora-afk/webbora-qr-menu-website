@@ -14,6 +14,15 @@ No build step.
   Menu → cart → place order. The customer sees only their own confirmation;
   there are no admin links and no way to jump to another table.
 - **Orders** reach the admin with the table number (admin auto-refreshes).
+- **Call waiter** — customers tap **🔔 Call waiter** under the search bar;
+  admin sees the call prominently (table + time) with a Done button.
+  One call per table per minute (rate-limited).
+- **Sound alerts** — admin chimes on new orders and waiter calls
+  (different tone), with a 🔊 Sound on/off toggle, banner and flashing tab title.
+- **Menu tab (admin)** — change prices, mark sold out, delete/restore dishes,
+  and add new items (name, price, category, veg/non-veg, description) without
+  touching the Google Sheet. The sheet stays the base menu; admin edits merge
+  on top and order prices always use the merged menu. Photos via **Menu photos** tab.
 - **One running bill per table** — every order at a table adds to the same bill
   until staff **Generate bill** (ordering then pauses for that table) and **Mark paid**.
   After payment the table starts a fresh bill.
@@ -27,7 +36,10 @@ No build step.
 - Customers can only view their own order, using a private random token (stored hashed).
 - Orders/bills are stored in a **private** Vercel Blob store (never a public URL),
   read with consistent (`useCache: false`) reads so new orders show immediately.
-- Security headers via `vercel.json` (and `netlify.toml`); admin pages are `noindex`.
+- Security headers (incl. CSP + HSTS) via `vercel.json` (and `netlify.toml`); admin pages are `noindex`.
+- Rate limits: login lockout, call-waiter 1/min/table, orders capped per IP/table;
+  request bodies capped at 1MB; menu input validated (price ₹1–₹1,00,000, length caps)
+  and all item text HTML-escaped when rendered (XSS-safe).
 
 ## Deploy on Vercel (from GitHub)
 

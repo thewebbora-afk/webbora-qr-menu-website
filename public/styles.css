@@ -102,3 +102,23 @@ footer{padding:26px 0 40px;text-align:center;color:var(--muted);font-size:13px}
 .photo-card .btn.big{padding:15px 18px;font-size:17px;font-weight:700;width:100%}
 .photo-status{font-size:14px;min-height:20px;color:var(--olive)}
 .photo-status.err{color:var(--danger)}
+
+/* call waiter (customer) */
+.call-waiter{width:100%;margin-top:10px;padding:15px 22px;font-size:17px;font-weight:700;background:var(--gold);color:#2a2110}
+.call-waiter:hover{background:#d9b45c}
+.call-status{min-height:20px;font-size:14px;color:var(--olive);padding-top:6px;text-align:center}
+/* admin alerts + waiter calls */
+.alert-banner{background:var(--gold);color:#2a2110;font-weight:700;font-size:17px;border-radius:var(--radius);padding:14px 18px;margin-bottom:14px;text-align:center}
+.waiter-box{background:#fff3d6;border:2px solid var(--gold);border-radius:var(--radius);padding:16px 20px;margin-bottom:16px}
+.waiter-box h2{margin:0 0 10px;color:var(--green);font-size:22px}
+.waiter-row{padding:10px 0;border-top:1px solid #e5dcc6;align-items:center}
+.waiter-row .btn{padding:13px 26px;font-size:16px;font-weight:700}
+/* admin menu editor */
+.add-item{display:grid;gap:12px}
+.add-item label{display:grid;gap:5px;font-size:14px;color:var(--muted)}
+.add-item input,.add-item select{width:100%;padding:13px 14px;border:1.5px solid #d8cdb2;border-radius:12px;background:#fff;font-size:16px;color:var(--ink)}
+.add-item .btn.big{padding:15px 18px;font-size:17px;font-weight:700}
+.menu-row .price-edit{display:inline-flex;align-items:center;gap:8px;font-size:18px;font-weight:700;color:var(--green)}
+.menu-row .price-edit input{width:96px;padding:10px;border:1.5px solid #d8cdb2;border-radius:10px;font-size:16px;text-align:right}
+.menu-row.is-hidden-item{opacity:.6}
+.btn.ghost.danger{color:var(--danger);border-color:var(--danger)}
