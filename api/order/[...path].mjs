@@ -1,2 +1,2 @@
-export { default } from "../../lib/handler.mjs";
+export { default } from "../[...path].mjs";
 
