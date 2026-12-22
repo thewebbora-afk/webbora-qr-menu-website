@@ -37,14 +37,21 @@ function renderMenu() {
   $("#menu").innerHTML = dishes
     .map((d) => {
       const qty = cart.get(d.id) || 0;
-      return `<div class="card dish">
-        <div class="row"><h3>${esc(d.name)}</h3><span class="veg ${d.veg ? "yes" : "no"}">${d.veg ? "● VEG" : "● NON-VEG"}</span></div>
-        <div class="desc">${esc(d.desc)}</div>
+      const soldOut = d.available === false;
+      const photo = d.photo_url
+        ? `<img class="dish-photo" src="${esc(d.photo_url)}" alt="${esc(d.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;dish-photo placeholder&quot; aria-hidden=&quot;true&quot;>🍽</div>'">`
+        : `<div class="dish-photo placeholder" aria-hidden="true">🍽</div>`;
+      return `<div class="card dish${soldOut ? " sold-out" : ""}">
+        ${photo}
+        <div class="row"><h3>${esc(d.name)}</h3>${typeof d.veg === "boolean" ? `<span class="veg ${d.veg ? "yes" : "no"}">${d.veg ? "● VEG" : "● NON-VEG"}</span>` : ""}</div>
+        <div class="desc">${esc(d.description ?? d.desc ?? "")}</div>
         <div class="foot">
           <span class="price">${inr(d.price)}</span>
-          ${qty === 0
-            ? `<button class="btn small" data-add="${d.id}">Add</button>`
-            : `<span class="qty"><button data-dec="${d.id}" aria-label="Remove one">−</button><strong>${qty}</strong><button data-add="${d.id}" aria-label="Add one">+</button></span>`}
+          ${soldOut
+            ? `<span class="pill">Sold out</span>`
+            : qty === 0
+              ? `<button class="btn small" data-add="${d.id}">Add</button>`
+              : `<span class="qty"><button data-dec="${d.id}" aria-label="Remove one">−</button><strong>${qty}</strong><button data-add="${d.id}" aria-label="Add one">+</button></span>`}
         </div>
       </div>`;
     })

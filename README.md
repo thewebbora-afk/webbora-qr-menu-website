@@ -45,6 +45,7 @@ No build step.
    - `ADMIN_PASSWORD` — your staff admin password (required)
    - `SESSION_SECRET` — a long random string (recommended)
    - `TABLE_COUNT` — number of tables (optional, default `8`)
+   - `GOOGLE_SHEET_ID` — optional, for the Google Sheet menu (see below)
 5. **Deploy** (or redeploy after adding env vars — they apply to new deployments).
 6. Open the site URL → homepage asks for the password → log in → print the table QR codes.
 
@@ -68,9 +69,35 @@ Copy `.env.example` to `.env.local` for local development. Never commit a real e
 Without blob credentials, storage falls back to in-memory (data resets on restart) —
 fine for testing, not for production.
 
+## Menu from a Google Sheet (admin-editable)
+
+The menu — items, prices, photos, availability — can be managed from a
+Google Sheet. Change a price, item or photo in the sheet and the customer
+menu reflects it within about a minute. No redeploy needed.
+
+1. Create a Google Sheet and import **`menu-sheet-template.csv`** from this
+   repo (File → Import → Upload), or copy its columns into a new sheet:
+   `id, name, price, category, description, photo_url, available, veg`
+   - `photo_url` — direct link to the dish photo (https://…); blank shows a placeholder.
+   - `available` — `yes` to show/order, `no` (or `sold out`) to mark sold out.
+   - Keep the header row. Header names are matched flexibly (e.g. `Item Name`,
+     `Rate`, `Photo` also work).
+2. Share the sheet: **Share → General access → "Anyone with the link" → Viewer**.
+   (The website only reads it; customers never see the sheet.)
+3. Copy the sheet ID from its URL:
+   `https://docs.google.com/spreadsheets/d/`**`<THIS_IS_THE_ID>`**`/edit`
+4. In Vercel → project → **Settings → Environment Variables**, add
+   `GOOGLE_SHEET_ID` = that ID (and `GOOGLE_SHEET_GID` only if the menu is
+   not on the first tab; default `0`). Redeploy once so the env var applies.
+5. Done — edit the sheet anytime; the menu updates within ~60 seconds
+   (server cache). Orders are always priced from the current sheet prices.
+
+If the sheet is unset or unreachable, the site automatically falls back to
+the built-in sample menu (`lib/menu.mjs`) so ordering never breaks.
+
 ## Customise
 
-- Menu and prices: `lib/menu.mjs` (single source of truth).
+- Menu and prices: Google Sheet (above), or built-in fallback in `lib/menu.mjs`.
 - Restaurant name/branding: `public/index.html`, `public/table.html`, colours in `public/styles.css`.
 - Table count: `TABLE_COUNT` env var.
 - API logic: `lib/handler.mjs` (shared by Vercel `api/[...path].mjs` and Netlify).

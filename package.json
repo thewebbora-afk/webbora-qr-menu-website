@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "vercel dev",
     "dev:netlify": "netlify dev",
-    "test": "node test/flow.test.mjs"
+    "test": "node test/flow.test.mjs && node test/sheet-menu.test.mjs"
   },
   "type": "module",
   "version": "1.0.0"

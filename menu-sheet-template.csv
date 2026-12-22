@@ -1,0 +1,17 @@
+id,name,price,category,description,photo_url,available,veg
+paneer-tikka,Paneer Tikka,299,Starters,"Char-grilled cottage cheese, mint chutney",,yes,veg
+hara-bhara-kebab,Hara Bhara Kebab,229,Starters,"Spinach, peas and potato patties",,yes,veg
+chicken-tikka,Chicken Tikka,329,Starters,"Smoky tandoor chicken, onion rings",,yes,non-veg
+butter-chicken,Butter Chicken,349,Mains,"Creamy tomato makhani, kasuri methi",,yes,non-veg
+paneer-butter-masala,Paneer Butter Masala,319,Mains,"Rich makhani gravy, fresh cream",,yes,veg
+dal-makhani,Dal Makhani,269,Mains,"Slow-cooked black dal, white butter",,yes,veg
+veg-biryani,Veg Biryani,249,Biryani & Rice,"Seeraga samba rice, raita on the side",,yes,veg
+chicken-biryani,Chicken Biryani,329,Biryani & Rice,"Dum-cooked, mirchi salan and raita",,yes,non-veg
+masala-dosa,Masala Dosa,179,South Indian,"Crisp dosa, spiced potato, sambar",,yes,veg
+idli-sambar,Idli Sambar (4 pc),129,South Indian,"Steamed idlis, sambar, coconut chutney",,yes,veg
+butter-naan,Butter Naan,59,Breads,Tandoor naan brushed with butter,,yes,veg
+garlic-naan,Garlic Naan,79,Breads,Garlic and coriander naan,,yes,veg
+masala-chai,Masala Chai,49,Beverages,Kadak chai with ginger and elaichi,,yes,veg
+cold-coffee,Cold Coffee,149,Beverages,"Blended cold coffee, chocolate drizzle",,yes,veg
+sweet-lassi,Sweet Lassi,99,Beverages,"Thick Punjabi lassi, malai top",,yes,veg
+gulab-jamun,Gulab Jamun (2 pc),99,Desserts,"Warm jamun, rose syrup",,yes,veg
