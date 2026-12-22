@@ -163,7 +163,8 @@ document.addEventListener("click", async (e) => {
   const tab = e.target.closest("[data-tab]");
   if (tab) {
     document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === tab));
-    ["qr", "orders", "bills"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== tab.dataset.tab));
+    ["qr", "orders", "bills", "photos"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== tab.dataset.tab));
+    if (tab.dataset.tab === "photos") loadPhotos();
     return;
   }
   try {
@@ -176,6 +177,12 @@ document.addEventListener("click", async (e) => {
     if (genBtn) {
       await api("/api/admin/bill-generate", { method: "POST", body: JSON.stringify({ billId: Number(genBtn.dataset.billGenerate) }) });
       await refresh();
+    }
+    const removeBtn = e.target.closest("[data-photo-remove]");
+    if (removeBtn) {
+      removeBtn.disabled = true;
+      await api("/api/admin/photo-remove", { method: "POST", body: JSON.stringify({ itemId: removeBtn.dataset.photoRemove }) });
+      await loadPhotos();
     }
     const payBtn = e.target.closest("[data-bill-pay]");
     if (payBtn) {
@@ -192,3 +199,76 @@ $("#logout").addEventListener("click", logout);
 
 // Returning staff with a still-valid session skip the gate.
 if (token) enterAdmin().catch(logout);
+
+// ---- Menu photos: tap Change photo -> phone gallery/camera -> done ----
+async function loadPhotos() {
+  const grid = $("#photo-grid");
+  try {
+    const data = await fetch("/api/menu").then((r) => r.json());
+    grid.innerHTML = data.menu.map((item) => `
+      <div class="card photo-card">
+        ${item.photo_url ? `<img src="${esc(item.photo_url)}" alt="${esc(item.name)}" loading="lazy">` : `<div class="photo-thumb-empty">🍽️</div>`}
+        <h3>${esc(item.name)}</h3>
+        <div class="muted">${esc(item.category || "")} · ${inr(item.price)}${item.photoUploaded ? " · your photo" : ""}</div>
+        <label class="btn gold big" style="text-align:center;cursor:pointer">
+          📷 Change photo
+          <input type="file" accept="image/*" hidden data-photo-input="${esc(item.id)}">
+        </label>
+        ${item.photoUploaded ? `<button class="btn ghost" data-photo-remove="${esc(item.id)}">Remove my photo</button>` : ""}
+        <div class="photo-status" id="photo-status-${esc(item.id)}"></div>
+      </div>`).join("");
+  } catch {
+    grid.innerHTML = `<div class="card muted">Menu could not load. Please refresh.</div>`;
+  }
+}
+
+// Shrink the phone photo to max 800px JPEG so upload is fast on mobile data.
+function resizeToJpeg(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("resize failed"))), "image/jpeg", 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That photo could not be opened.")); };
+    img.src = url;
+  });
+}
+
+document.addEventListener("change", async (e) => {
+  const input = e.target.closest("[data-photo-input]");
+  if (!input || !input.files?.[0]) return;
+  const itemId = input.dataset.photoInput;
+  const status = document.getElementById(`photo-status-${itemId}`);
+  const label = input.closest("label");
+  try {
+    status.className = "photo-status";
+    status.textContent = "Uploading photo…";
+    label.style.opacity = ".55";
+    label.style.pointerEvents = "none";
+    const blob = await resizeToJpeg(input.files[0]);
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",")[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    await api("/api/admin/photo", { method: "POST", body: JSON.stringify({ itemId, image: base64 }) });
+    await loadPhotos();
+    const done = document.getElementById(`photo-status-${itemId}`);
+    if (done) done.textContent = "✓ Done — customers can see this photo now.";
+  } catch (err) {
+    status.className = "photo-status err";
+    status.textContent = err.message || "Upload failed. Please try again.";
+    label.style.opacity = "";
+    label.style.pointerEvents = "";
+  } finally {
+    input.value = "";
+  }
+});

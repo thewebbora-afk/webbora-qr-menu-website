@@ -40,6 +40,7 @@
       <button data-tab="qr" class="active">Table QR codes</button>
       <button data-tab="orders">Live orders</button>
       <button data-tab="bills">Table bills</button>
+      <button data-tab="photos">Menu photos</button>
     </nav>
 
     <div id="tab-qr">
@@ -50,6 +51,11 @@
 
     <div id="tab-orders" class="hidden"><div class="list" id="orders"></div></div>
     <div id="tab-bills" class="hidden"><div class="list" id="bills"></div></div>
+
+    <div id="tab-photos" class="hidden">
+      <p class="muted">Tap <strong>Change photo</strong> under any dish, pick a photo from your phone gallery or camera — it shows on the customer menu right away. No sheet, no links.</p>
+      <div class="photo-grid" id="photo-grid"><div class="card muted">Loading menu…</div></div>
+    </div>
   </main>
   <footer>WEBBORA — Websites That Work. Sample demo, not a live restaurant.</footer>
 </section>

@@ -92,3 +92,13 @@ input[type=password],textarea{width:100%;padding:12px 14px;border:1.5px solid #d
 .hidden{display:none!important}
 footer{padding:26px 0 40px;text-align:center;color:var(--muted);font-size:13px}
 @media print{.topbar,.tabs,.actions,.no-print{display:none!important}body{background:#fff}}
+
+/* admin menu photos */
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.photo-card{display:flex;flex-direction:column;gap:8px}
+.photo-card img,.photo-thumb-empty{width:100%;height:150px;object-fit:cover;border-radius:12px;background:#eee4cb}
+.photo-thumb-empty{display:flex;align-items:center;justify-content:center;font-size:44px}
+.photo-card h3{margin:0;font-size:18px;color:var(--green)}
+.photo-card .btn.big{padding:15px 18px;font-size:17px;font-weight:700;width:100%}
+.photo-status{font-size:14px;min-height:20px;color:var(--olive)}
+.photo-status.err{color:var(--danger)}
