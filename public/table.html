@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>The Urban Fork — Table Menu · WEBBORA sample</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<!-- Customer page. Opened directly by scanning the table QR (/table/N).
+     No password, no admin links, no way to jump to another table. -->
+<header class="hero">
+  <span class="badge">Sample · WEBBORA</span>
+  <h1>The Urban Fork</h1>
+  <p id="table-label">Loading your table…</p>
+</header>
+
+<main class="wrap" id="menu-view">
+  <div class="chips" id="chips"></div>
+  <div class="menu-grid" id="menu"></div>
+</main>
+
+<main class="wrap hidden" id="checkout-view">
+  <div class="card sheet">
+    <h2 style="color:var(--green);margin-top:0">Your order</h2>
+    <ul class="items" id="checkout-items"></ul>
+    <div class="row"><strong>Total</strong><span class="total" id="checkout-total"></span></div>
+    <p><label class="muted" for="note">Note for the kitchen (optional)</label>
+    <textarea id="note" rows="2" maxlength="200" placeholder="Less spicy, no onion…"></textarea></p>
+    <div class="error" id="checkout-error" role="alert"></div>
+    <div class="actions">
+      <button class="btn gold" id="place-order">Place order</button>
+      <button class="btn ghost" id="back-to-menu">Back to menu</button>
+    </div>
+  </div>
+</main>
+
+<main class="wrap hidden" id="confirm-view">
+  <div class="card sheet" style="text-align:center">
+    <span class="badge">Order placed</span>
+    <h2 style="color:var(--green)" id="confirm-title"></h2>
+    <ul class="items" id="confirm-items" style="text-align:left"></ul>
+    <div class="row"><strong>Order total</strong><span class="total" id="confirm-total"></span></div>
+    <p class="muted" id="confirm-bill"></p>
+    <p class="muted">Please pay at the counter when you are done. Want something more? Order again — it adds to the same table bill.</p>
+    <button class="btn" id="order-more">Order more</button>
+  </div>
+</main>
+
+<div class="cartbar hidden" id="cartbar">
+  <div class="wrap">
+    <span id="cart-summary"></span>
+    <button class="btn gold" id="view-cart">View order</button>
+  </div>
+</div>
+
+<footer>WEBBORA — Websites That Work. Sample demo menu.</footer>
+<script src="/table.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>The Urban Fork — Staff Admin · WEBBORA sample</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<!-- Homepage = admin password gate. Customers never land here;
+     they scan a table QR which opens /table/N directly. -->
+<section id="gate" class="gate">
+  <div class="card">
+    <span class="badge">Sample · WEBBORA</span>
+    <h1>The Urban Fork</h1>
+    <p class="muted">Staff admin — enter the password to continue.</p>
+    <form id="login-form">
+      <label for="password">Admin password</label>
+      <input id="password" type="password" autocomplete="current-password" required autofocus>
+      <div class="error" id="login-error" role="alert"></div>
+      <button class="btn gold" type="submit" id="login-btn">Unlock admin</button>
+    </form>
+    <p class="muted" style="margin-top:18px">Customers: please scan the QR code on your table to see the menu and order.</p>
+  </div>
+</section>
+
+<!-- After login: secondary page — all table QR codes first, then orders & bills. -->
+<section id="admin" class="hidden">
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">The Urban Fork<small>Staff admin · sample by WEBBORA</small></div>
+      <button class="btn ghost small" id="logout" style="color:var(--ivory);border-color:var(--ivory)">Log out</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="stats" id="stats"></div>
+    <nav class="tabs">
+      <button data-tab="qr" class="active">Table QR codes</button>
+      <button data-tab="orders">Live orders</button>
+      <button data-tab="bills">Table bills</button>
+    </nav>
+
+    <div id="tab-qr">
+      <p class="muted">Print each QR and keep it on its table. Scanning opens that table's menu directly
+        (<code id="qr-example"></code>). <button class="btn ghost small no-print" onclick="window.print()">Print QR sheet</button></p>
+      <div class="qr-grid" id="qr-grid"></div>
+    </div>
+
+    <div id="tab-orders" class="hidden"><div class="list" id="orders"></div></div>
+    <div id="tab-bills" class="hidden"><div class="list" id="bills"></div></div>
+  </main>
+  <footer>WEBBORA — Websites That Work. Sample demo, not a live restaurant.</footer>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="/admin.js"></script>
+</body>
+</html>

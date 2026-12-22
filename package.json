@@ -1,0 +1,1 @@
+{"dependencies":{"@netlify/blobs":"^8.1.0"},"description":"Sample QR table-ordering website (The Urban Fork demo) by WEBBORA — static frontend + Netlify Functions + Netlify Blobs.","engines":{"node":">=18"},"name":"webbora-qr-menu-website","private":true,"scripts":{"dev":"netlify dev","test":"node test/flow.test.mjs"},"type":"module","version":"1.0.0"}

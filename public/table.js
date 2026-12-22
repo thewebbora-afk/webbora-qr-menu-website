@@ -1,0 +1,139 @@
+// Customer table page — opened directly from the table QR (/table/N,
+// also accepts ?table=N). No admin links, no other-table navigation.
+const $ = (s) => document.querySelector(s);
+const inr = (n) => "₹" + n.toLocaleString("en-IN");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const pathMatch = location.pathname.match(/\/table\/(\d+)/);
+const table = Number(pathMatch?.[1] || new URLSearchParams(location.search).get("table"));
+let menu = [];
+let category = "All";
+const cart = new Map(); // dishId -> qty
+
+function show(view) {
+  ["menu-view", "checkout-view", "confirm-view"].forEach((id) =>
+    $("#" + id).classList.toggle("hidden", id !== view)
+  );
+  $("#cartbar").classList.toggle("hidden", view !== "menu-view" || cartCount() === 0);
+  window.scrollTo(0, 0);
+}
+
+function cartCount() {
+  return [...cart.values()].reduce((s, q) => s + q, 0);
+}
+function cartTotal() {
+  return [...cart.entries()].reduce((s, [id, q]) => s + (menu.find((m) => m.id === id)?.price || 0) * q, 0);
+}
+
+function renderChips() {
+  const cats = ["All", ...new Set(menu.map((m) => m.category))];
+  $("#chips").innerHTML = cats
+    .map((c) => `<button data-cat="${esc(c)}" class="${c === category ? "active" : ""}">${esc(c)}</button>`)
+    .join("");
+}
+
+function renderMenu() {
+  const dishes = menu.filter((m) => category === "All" || m.category === category);
+  $("#menu").innerHTML = dishes
+    .map((d) => {
+      const qty = cart.get(d.id) || 0;
+      return `<div class="card dish">
+        <div class="row"><h3>${esc(d.name)}</h3><span class="veg ${d.veg ? "yes" : "no"}">${d.veg ? "● VEG" : "● NON-VEG"}</span></div>
+        <div class="desc">${esc(d.desc)}</div>
+        <div class="foot">
+          <span class="price">${inr(d.price)}</span>
+          ${qty === 0
+            ? `<button class="btn small" data-add="${d.id}">Add</button>`
+            : `<span class="qty"><button data-dec="${d.id}" aria-label="Remove one">−</button><strong>${qty}</strong><button data-add="${d.id}" aria-label="Add one">+</button></span>`}
+        </div>
+      </div>`;
+    })
+    .join("");
+  const count = cartCount();
+  $("#cart-summary").textContent = count ? `${count} item${count === 1 ? "" : "s"} · ${inr(cartTotal())}` : "";
+  $("#cartbar").classList.toggle("hidden", count === 0 || $("#menu-view").classList.contains("hidden"));
+}
+
+function renderCheckout() {
+  $("#checkout-items").innerHTML = [...cart.entries()]
+    .map(([id, q]) => {
+      const d = menu.find((m) => m.id === id);
+      return `<li>${q} × ${esc(d.name)} — ${inr(d.price * q)}</li>`;
+    })
+    .join("");
+  $("#checkout-total").textContent = inr(cartTotal());
+}
+
+async function placeOrder() {
+  const btn = $("#place-order");
+  btn.disabled = true;
+  $("#checkout-error").textContent = "";
+  try {
+    const res = await fetch("/api/order", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        table,
+        items: [...cart.entries()].map(([id, qty]) => ({ id, qty })),
+        note: $("#note").value,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Could not place the order.");
+    // Keep the private token so this device can re-check its own order.
+    sessionStorage.setItem(`order-${data.order.id}`, data.token);
+    $("#confirm-title").textContent = `Order #${data.order.id} · Table ${data.order.table}`;
+    $("#confirm-items").innerHTML = data.order.items
+      .map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.price * i.qty)}</li>`)
+      .join("");
+    $("#confirm-total").textContent = inr(data.order.total);
+    $("#confirm-bill").textContent = `Your table's running bill so far: ${inr(data.billTotal)} (all orders at this table combine into one bill).`;
+    cart.clear();
+    $("#note").value = "";
+    renderMenu();
+    show("confirm-view");
+  } catch (err) {
+    $("#checkout-error").textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const add = e.target.closest("[data-add]");
+  const dec = e.target.closest("[data-dec]");
+  const chip = e.target.closest("[data-cat]");
+  if (add) cart.set(add.dataset.add, Math.min(20, (cart.get(add.dataset.add) || 0) + 1));
+  if (dec) {
+    const q = (cart.get(dec.dataset.dec) || 0) - 1;
+    q <= 0 ? cart.delete(dec.dataset.dec) : cart.set(dec.dataset.dec, q);
+  }
+  if (chip) category = chip.dataset.cat;
+  if (add || dec || chip) { renderChips(); renderMenu(); }
+});
+
+$("#view-cart").addEventListener("click", () => { renderCheckout(); show("checkout-view"); });
+$("#back-to-menu").addEventListener("click", () => show("menu-view"));
+$("#place-order").addEventListener("click", placeOrder);
+$("#order-more").addEventListener("click", () => show("menu-view"));
+
+(async function init() {
+  if (!Number.isInteger(table) || table < 1) {
+    $("#table-label").textContent = "Please scan the QR code on your table to open its menu.";
+    return;
+  }
+  $("#table-label").textContent = `Table ${table} · Scan, order, relax — no waiting for a waiter.`;
+  try {
+    const res = await fetch("/api/menu");
+    const data = await res.json();
+    menu = data.menu;
+    if (table > data.tableCount) {
+      $("#table-label").textContent = "This table number does not exist. Please scan the QR on your table.";
+      return;
+    }
+    renderChips();
+    renderMenu();
+  } catch {
+    $("#table-label").textContent = "Menu could not load. Please check your connection and refresh.";
+  }
+})();

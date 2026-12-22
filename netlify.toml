@@ -1,0 +1,29 @@
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+# Customer table pages: /table/5 serves the menu page (JS reads the number).
+[[redirects]]
+  from = "/table/:n"
+  to = "/table.html"
+  status = 200
+
+# API: /api/* is handled by the single Netlify Function.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+
+# Homepage is the admin login gate; /admin is just an alias for it.
+[[redirects]]
+  from = "/admin"
+  to = "/"
+  status = 302
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
