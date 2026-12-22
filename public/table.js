@@ -8,6 +8,7 @@ const pathMatch = location.pathname.match(/\/table\/(\d+)/);
 const table = Number(pathMatch?.[1] || new URLSearchParams(location.search).get("table"));
 let menu = [];
 let category = "All";
+let query = "";
 const cart = new Map(); // dishId -> qty
 
 function show(view) {
@@ -71,14 +72,32 @@ function dishCard(d) {
       </div>`;
 }
 
+function matchesSearch(d) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const haystack = [d.name, d.description ?? d.desc ?? "", categoryOf(d)].join(" ").toLowerCase();
+  return q.split(/\s+/).every((word) => haystack.includes(word));
+}
+
 function renderMenu() {
-  const dishes = menu.filter((m) => category === "All" || categoryOf(m) === category);
+  const dishes = menu.filter(
+    (m) => (category === "All" || categoryOf(m) === category) && matchesSearch(m)
+  );
+  if (dishes.length === 0) {
+    $("#menu").innerHTML = `<div class="no-results">
+        <div class="no-results-icon" aria-hidden="true">🍽</div>
+        <h2>No items found</h2>
+        <p>Nothing matches “${esc(query.trim())}”${category !== "All" ? ` in ${esc(category)}` : ""}. Try another dish, or clear the search to see the full menu.</p>
+        <button class="btn" data-clear-search>Clear search</button>
+      </div>`;
+  } else {
   $("#menu").innerHTML = groupByCategory(dishes)
     .map(({ name, items }) => `<section class="menu-section" aria-label="${esc(name)}">
         <div class="category-heading"><h2>${esc(name)}</h2><span>${items.length} item${items.length === 1 ? "" : "s"}</span></div>
         <div class="menu-grid">${items.map(dishCard).join("")}</div>
       </section>`)
     .join("");
+  }
   const count = cartCount();
   $("#cart-summary").textContent = count ? `${count} item${count === 1 ? "" : "s"} · ${inr(cartTotal())}` : "";
   $("#cartbar").classList.toggle("hidden", count === 0 || $("#menu-view").classList.contains("hidden"));
@@ -140,6 +159,22 @@ document.addEventListener("click", (e) => {
   }
   if (chip) category = chip.dataset.cat;
   if (add || dec || chip) { renderChips(); renderMenu(); }
+});
+
+function clearSearch() {
+  query = "";
+  $("#menu-search").value = "";
+  $("#search-clear").classList.add("hidden");
+  renderMenu();
+}
+$("#menu-search").addEventListener("input", (e) => {
+  query = e.target.value;
+  $("#search-clear").classList.toggle("hidden", query.trim() === "");
+  renderMenu();
+});
+$("#search-clear").addEventListener("click", () => { clearSearch(); $("#menu-search").focus(); });
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-clear-search]")) clearSearch();
 });
 
 $("#view-cart").addEventListener("click", () => { renderCheckout(); show("checkout-view"); });
