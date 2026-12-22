@@ -152,3 +152,25 @@ check("menu survives close day (admin price kept)", menuAfter.data.menu.find((m)
 const freshOrder = await call("POST", "/api/order", { body: { table: 1, items: [{ id: "masala-chai", qty: 1 }] } });
 check("new day ordering works fresh", freshOrder.status === 201 && freshOrder.data.billTotal === 49);
 console.log(`close-day checks done (total suite now ${passed})`);
+
+// ---- GST ----
+console.log("gst");
+const unauthGst = await call("POST", "/api/admin/settings", { body: { gstPercent: 5 } });
+check("unauth GST setting -> 401", unauthGst.status === 401);
+for (const bad of [-1, 29, "abc"]) {
+  const r = await call("POST", "/api/admin/settings", { token, body: { gstPercent: bad } });
+  check(`invalid GST ${JSON.stringify(bad)} rejected`, r.status === 400);
+}
+const setGst = await call("POST", "/api/admin/settings", { token, body: { gstPercent: 5 } });
+check("admin sets GST 5%", setGst.status === 200 && setGst.data.gstPercent === 5);
+const menuGst = await call("GET", "/api/menu");
+check("customer menu exposes GST %", menuGst.data.gstPercent === 5);
+const gstOrder = await call("POST", "/api/order", { body: { table: 2, items: [{ id: "masala-chai", qty: 2 }] } });
+check("order includes GST server-side (98 + 5 = 103)",
+  gstOrder.status === 201 && gstOrder.data.order.subtotal === 98 &&
+  gstOrder.data.order.gstAmount === 5 && gstOrder.data.order.total === 103 && gstOrder.data.billTotal === 103);
+const close2 = await call("POST", "/api/admin/close-day", { token, body: {} });
+check("day record includes GST collected", close2.data.record.gstCollected >= 5);
+const resetGst = await call("POST", "/api/admin/settings", { token, body: { gstPercent: 0 } });
+check("GST reset to 0", resetGst.status === 200 && resetGst.data.gstPercent === 0);
+console.log(`gst checks done (total suite now ${passed})`);

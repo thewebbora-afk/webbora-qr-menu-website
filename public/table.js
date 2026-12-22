@@ -9,6 +9,8 @@ const table = Number(pathMatch?.[1] || new URLSearchParams(location.search).get(
 let menu = [];
 let category = "All";
 let query = "";
+let vegFilter = "all";
+let gstPercent = 0;
 const cart = new Map(); // dishId -> qty
 
 function show(view) {
@@ -22,9 +24,11 @@ function show(view) {
 function cartCount() {
   return [...cart.values()].reduce((s, q) => s + q, 0);
 }
-function cartTotal() {
+function cartSubtotal() {
   return [...cart.entries()].reduce((s, [id, q]) => s + (menu.find((m) => m.id === id)?.price || 0) * q, 0);
 }
+function cartGst() { return Math.round((cartSubtotal() * gstPercent) / 100); }
+function cartTotal() { return cartSubtotal() + cartGst(); }
 
 // Categories come from the Google Sheet "category" column. Group items
 // under clear section headings, in the sheet's order of first appearance
@@ -81,7 +85,7 @@ function matchesSearch(d) {
 
 function renderMenu() {
   const dishes = menu.filter(
-    (m) => (category === "All" || categoryOf(m) === category) && matchesSearch(m)
+    (m) => (category === "All" || categoryOf(m) === category) && matchesSearch(m) && (vegFilter === "all" || (vegFilter === "veg" ? m.veg === true : m.veg === false))
   );
   if (dishes.length === 0) {
     $("#menu").innerHTML = `<div class="no-results">
@@ -110,6 +114,10 @@ function renderCheckout() {
       return `<li>${q} × ${esc(d.name)} — ${inr(d.price * q)}</li>`;
     })
     .join("");
+  $("#checkout-breakdown").innerHTML = gstPercent > 0
+    ? `<div class="row muted"><span>Subtotal</span><span>${inr(cartSubtotal())}</span></div>
+       <div class="row muted"><span>GST (${gstPercent}%)</span><span>${inr(cartGst())}</span></div>`
+    : "";
   $("#checkout-total").textContent = inr(cartTotal());
 }
 
@@ -135,7 +143,7 @@ async function placeOrder() {
     $("#confirm-items").innerHTML = data.order.items
       .map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.price * i.qty)}</li>`)
       .join("");
-    $("#confirm-total").textContent = inr(data.order.total);
+    $("#confirm-total").textContent = inr(data.order.total) + (data.order.gstAmount ? ` (incl. GST ${inr(data.order.gstAmount)})` : "");
     $("#confirm-bill").textContent = `Your table's running bill so far: ${inr(data.billTotal)} (all orders at this table combine into one bill).`;
     cart.clear();
     $("#note").value = "";
@@ -192,6 +200,7 @@ $("#order-more").addEventListener("click", () => show("menu-view"));
     const res = await fetch("/api/menu");
     const data = await res.json();
     menu = data.menu;
+    gstPercent = Number(data.gstPercent) || 0;
     if (table > data.tableCount) {
       $("#table-label").textContent = "This table number does not exist. Please scan the QR on your table.";
       return;
@@ -230,4 +239,12 @@ $("#call-waiter").addEventListener("click", async () => {
     status.textContent = err.message;
     btn.disabled = false;
   }
+});
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-veg]");
+  if (!btn) return;
+  vegFilter = btn.dataset.veg;
+  document.querySelectorAll("[data-veg]").forEach((b) => b.classList.toggle("active", b === btn));
+  renderMenu();
 });

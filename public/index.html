@@ -62,6 +62,21 @@
 
     <div id="tab-menu" class="hidden">
       <p class="muted">Change prices, mark dishes sold out, delete dishes, or add new ones — customers see it right away. No sheet needed. After adding a dish, add its photo from the <strong>Menu photos</strong> tab.</p>
+      <div class="card add-item" style="margin-bottom:16px">
+        <h3 style="margin:0;color:var(--green)">GST setting</h3>
+        <p class="muted" style="margin:0">GST is added to every order total and shown to customers. Set 0 for no GST.</p>
+        <label>GST %
+          <span style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn ghost small" data-gst-preset="0">0%</button>
+            <button type="button" class="btn ghost small" data-gst-preset="5">5%</button>
+            <button type="button" class="btn ghost small" data-gst-preset="12">12%</button>
+            <button type="button" class="btn ghost small" data-gst-preset="18">18%</button>
+          </span>
+          <input id="gst-input" type="number" min="0" max="28" step="0.01" placeholder="Custom GST %">
+        </label>
+        <div class="photo-status" id="gst-status"></div>
+        <button class="btn gold big" id="gst-save" type="button">Save GST</button>
+      </div>
       <form id="add-item-form" class="card add-item">
         <h3 style="margin:0;color:var(--green)">＋ Add new item</h3>
         <label>Dish name<input id="add-name" maxlength="80" required placeholder="e.g. Hakka Noodles"></label>

@@ -26,6 +26,11 @@
     </div>
     <button type="button" class="btn call-waiter" id="call-waiter">🔔 Call waiter</button>
     <div class="call-status" id="call-status" role="status"></div>
+    <div class="chips veg-filter" id="veg-filter" aria-label="Veg or non-veg filter">
+      <button data-veg="all" class="active">All</button>
+      <button data-veg="veg">● Veg</button>
+      <button data-veg="nonveg">● Non-veg</button>
+    </div>
     <div class="chips" id="chips" aria-label="Menu categories"></div>
   </div>
   <!-- Category sections (headings + item grids) render here, grouped by
@@ -37,6 +42,7 @@
   <div class="card sheet">
     <h2 style="color:var(--green);margin-top:0">Your order</h2>
     <ul class="items" id="checkout-items"></ul>
+    <div id="checkout-breakdown"></div>
     <div class="row"><strong>Total</strong><span class="total" id="checkout-total"></span></div>
     <p><label class="muted" for="note">Note for the kitchen (optional)</label>
     <textarea id="note" rows="2" maxlength="200" placeholder="Less spicy, no onion…"></textarea></p>

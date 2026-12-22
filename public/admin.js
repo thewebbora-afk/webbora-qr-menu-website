@@ -238,6 +238,7 @@ function renderBills() {
               <div class="total">${inr(b.total)}</div>
             </div>
             <ul class="items">${lines.map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.price * i.qty)}</li>`).join("")}</ul>
+            ${orders.reduce((sum, o) => sum + (o.gstAmount || 0), 0) > 0 ? `<div class="muted">Including GST ${inr(orders.reduce((sum, o) => sum + (o.gstAmount || 0), 0))}</div>` : ""}
             <div class="actions">
               ${b.status === "open" ? `<button class="btn small" data-bill-generate="${b.id}">Generate bill</button>` : ""}
               ${b.status !== "paid" ? `<button class="btn gold small" data-bill-pay="${b.id}">Mark paid</button>` : `<span class="muted">Paid ${b.paidAt ? new Date(b.paidAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : ""} — table is free for a fresh bill.</span>`}
@@ -415,6 +416,7 @@ async function loadMenuEditor() {
   const box = $("#menu-editor");
   try {
     const data = await api("/api/admin/menu");
+    $("#gst-input").value = data.gstPercent ?? 0;
     const cats = [...new Set(data.menu.map((m) => m.category || "Menu"))];
     $("#category-list").innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join("");
     box.innerHTML = data.menu.map((item) => `
@@ -503,7 +505,7 @@ async function loadDayRecords() {
     const data = await api("/api/admin/day-records");
     box.innerHTML = data.records.length ? data.records.map((r) => `
       <details class="card">
-        <summary style="cursor:pointer"><strong>${esc(r.date)}</strong> · ${r.totalOrders} orders · ${inr(r.totalSales)} sales</summary>
+        <summary style="cursor:pointer"><strong>${esc(r.date)}</strong> · ${r.totalOrders} orders · ${inr(r.totalSales)} sales${r.gstCollected ? ` · GST ${inr(r.gstCollected)}` : ""}</summary>
         <p class="muted">Closed ${new Date(r.closedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
         <h4 style="color:var(--green);margin:10px 0 4px">Per-table totals</h4>
         <ul class="items">${Object.entries(r.perTable).sort((a,b)=>a[0]-b[0]).map(([t, amt]) => `<li>Table ${esc(t)} — ${inr(amt)}</li>`).join("") || "<li>No orders</li>"}</ul>
@@ -528,6 +530,23 @@ $("#close-day").addEventListener("click", async () => {
     alert(`✓ Day closed. ${data.record.date}: ${data.record.totalOrders} orders, ${inr(data.record.totalSales)} sales. New day started fresh.`);
   } catch (err) {
     alert(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.addEventListener("click", (e) => {
+  const preset = e.target.closest("[data-gst-preset]");
+  if (preset) $("#gst-input").value = preset.dataset.gstPreset;
+});
+$("#gst-save").addEventListener("click", async () => {
+  const btn = $("#gst-save");
+  btn.disabled = true;
+  try {
+    const data = await api("/api/admin/settings", { method: "POST", body: JSON.stringify({ gstPercent: Number($("#gst-input").value) }) });
+    $("#gst-status").textContent = `✓ GST set to ${data.gstPercent}% — new orders will include it.`;
+  } catch (err) {
+    $("#gst-status").textContent = err.message;
   } finally {
     btn.disabled = false;
   }
