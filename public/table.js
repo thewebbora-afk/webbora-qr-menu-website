@@ -25,17 +25,31 @@ function cartTotal() {
   return [...cart.entries()].reduce((s, [id, q]) => s + (menu.find((m) => m.id === id)?.price || 0) * q, 0);
 }
 
+// Categories come from the Google Sheet "category" column. Group items
+// under clear section headings, in the sheet's order of first appearance
+// (Starters, Mains, Biryani & Rice, South Indian, Breads, Beverages,
+// Desserts for the sample menu). Items without a category fall under "Menu".
+function categoryOf(d) {
+  return String(d.category || "").trim() || "Menu";
+}
+function groupByCategory(dishes) {
+  const groups = new Map();
+  for (const d of dishes) {
+    const cat = categoryOf(d);
+    if (!groups.has(cat)) groups.set(cat, []);
+    groups.get(cat).push(d);
+  }
+  return [...groups.entries()].map(([name, items]) => ({ name, items }));
+}
+
 function renderChips() {
-  const cats = ["All", ...new Set(menu.map((m) => m.category))];
+  const cats = ["All", ...new Set(menu.map(categoryOf))];
   $("#chips").innerHTML = cats
     .map((c) => `<button data-cat="${esc(c)}" class="${c === category ? "active" : ""}">${esc(c)}</button>`)
     .join("");
 }
 
-function renderMenu() {
-  const dishes = menu.filter((m) => category === "All" || m.category === category);
-  $("#menu").innerHTML = dishes
-    .map((d) => {
+function dishCard(d) {
       const qty = cart.get(d.id) || 0;
       const soldOut = d.available === false;
       const photo = d.photo_url
@@ -43,6 +57,7 @@ function renderMenu() {
         : `<div class="dish-photo placeholder" aria-hidden="true">🍽</div>`;
       return `<div class="card dish${soldOut ? " sold-out" : ""}">
         ${photo}
+        <div class="dish-cat">${esc(categoryOf(d))}</div>
         <div class="row"><h3>${esc(d.name)}</h3>${typeof d.veg === "boolean" ? `<span class="veg ${d.veg ? "yes" : "no"}">${d.veg ? "● VEG" : "● NON-VEG"}</span>` : ""}</div>
         <div class="desc">${esc(d.description ?? d.desc ?? "")}</div>
         <div class="foot">
@@ -54,7 +69,15 @@ function renderMenu() {
               : `<span class="qty"><button data-dec="${d.id}" aria-label="Remove one">−</button><strong>${qty}</strong><button data-add="${d.id}" aria-label="Add one">+</button></span>`}
         </div>
       </div>`;
-    })
+}
+
+function renderMenu() {
+  const dishes = menu.filter((m) => category === "All" || categoryOf(m) === category);
+  $("#menu").innerHTML = groupByCategory(dishes)
+    .map(({ name, items }) => `<section class="menu-section" aria-label="${esc(name)}">
+        <div class="category-heading"><h2>${esc(name)}</h2><span>${items.length} item${items.length === 1 ? "" : "s"}</span></div>
+        <div class="menu-grid">${items.map(dishCard).join("")}</div>
+      </section>`)
     .join("");
   const count = cartCount();
   $("#cart-summary").textContent = count ? `${count} item${count === 1 ? "" : "s"} · ${inr(cartTotal())}` : "";

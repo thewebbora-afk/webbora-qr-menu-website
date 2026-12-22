@@ -78,6 +78,9 @@ menu reflects it within about a minute. No redeploy needed.
 1. Create a Google Sheet and import **`menu-sheet-template.csv`** from this
    repo (File → Import → Upload), or copy its columns into a new sheet:
    `id, name, price, category, description, photo_url, available, veg`
+   - `category` — shown as a section heading on the customer menu (e.g.
+     Starters, Mains, Desserts), in the sheet's order of first appearance,
+     with category filter chips on top. Blank category groups under "Menu".
    - `photo_url` — direct link to the dish photo (https://…); blank shows a placeholder.
    - `available` — `yes` to show/order, `no` (or `sold out`) to mark sold out.
    - Keep the header row. Header names are matched flexibly (e.g. `Item Name`,
