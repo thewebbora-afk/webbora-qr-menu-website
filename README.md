@@ -29,6 +29,13 @@ No build step.
   and add new items (name, price, category, veg/non-veg, description) without
   touching the Google Sheet. The sheet stays the base menu; admin edits merge
   on top and order prices always use the merged menu. Photos via **Menu photos** tab.
+- **Daily reports (Day records tab)** — **Close day** saves the day's summary
+  (orders, sales, GST, per-table/takeaway totals, items sold). Each report
+  **auto-deletes 7 days after it was closed** (today's report in 7 days,
+  tomorrow's in 8 days, and so on); cleanup runs when admin opens/downloads
+  Day records or closes a day, and expired reports are never shown. Use the
+  **⬇ Download CSV / JSON** button on a report, or **Download all reports**,
+  to save a copy before it deletes.
 - **One running bill per table** — every order at a table adds to the same bill
   until staff **Generate bill** (ordering then pauses for that table) and **Mark paid**.
   After payment the table starts a fresh bill.

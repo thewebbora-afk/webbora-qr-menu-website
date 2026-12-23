@@ -93,7 +93,12 @@
       <div class="card" style="margin-bottom:16px">
         <h3 style="margin:0 0 6px;color:var(--green)">Close day / Start new day</h3>
         <p class="muted">Saves today's summary (orders, sales, per-table totals, items sold), then clears orders, bills and waiter calls so tomorrow starts fresh. Menu and photos stay as they are.</p>
+        <p class="muted">⏳ <strong>Daily reports auto-delete after 7 days</strong> (today's report in 7 days, tomorrow's in 8 days, and so on). Download a report below before it deletes if you want to keep it.</p>
         <button class="btn gold big" id="close-day" style="padding:15px 26px;font-size:17px;font-weight:700">🌙 Close day / Start new day</button>
+        <p style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ghost" id="download-all-csv" type="button">⬇ Download all reports (CSV)</button>
+          <button class="btn ghost" id="download-all-json" type="button">⬇ Download all reports (JSON)</button>
+        </p>
       </div>
       <div class="list" id="day-records"><div class="card muted">Loading day records…</div></div>
     </div>

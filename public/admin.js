@@ -480,6 +480,24 @@ $("#waiter-modal-done").addEventListener("click", async () => {
 });
 
 // ---- Day records: close day, view past summaries ----
+// Reports auto-delete 7 days after the day is closed; download
+// buttons (per day + all, CSV/JSON) save a copy before deletion.
+async function downloadReport(path, filename) {
+  const res = await fetch(path, { headers: { authorization: `Bearer ${token}` } });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || "Download failed.");
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
 async function loadDayRecords() {
   const box = $("#day-records");
   try {
@@ -487,7 +505,11 @@ async function loadDayRecords() {
     box.innerHTML = data.records.length ? data.records.map((r) => `
       <details class="card">
         <summary style="cursor:pointer"><strong>${esc(r.date)}</strong> · ${r.totalOrders} orders · ${inr(r.totalSales)} sales${r.gstCollected ? ` · GST ${inr(r.gstCollected)}` : ""}</summary>
-        <p class="muted">Closed ${new Date(r.closedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
+        <p class="muted">Closed ${new Date(r.closedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}${r.expiresAt ? ` · ⏳ auto-deletes ${new Date(r.expiresAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : ""}</p>
+        <p style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ghost small" type="button" data-download-report="${r.id}" data-format="csv" data-date="${esc(r.date)}">⬇ Download CSV</button>
+          <button class="btn ghost small" type="button" data-download-report="${r.id}" data-format="json" data-date="${esc(r.date)}">⬇ Download JSON</button>
+        </p>
         <h4 style="color:var(--green);margin:10px 0 4px">Per-table totals</h4>
         <ul class="items">${Object.entries(r.perTable).sort((a,b)=>String(a[0]).localeCompare(String(b[0]), undefined, {numeric:true})).map(([t, amt]) => `<li>${t === "TAKEAWAY" ? "🥡 TAKEAWAY" : `Table ${esc(t)}`} — ${inr(amt)}</li>`).join("") || "<li>No orders</li>"}</ul>
         <h4 style="color:var(--green);margin:10px 0 4px">Items sold</h4>
@@ -497,6 +519,25 @@ async function loadDayRecords() {
   } catch (err) {
     box.innerHTML = `<div class="card muted">Day records could not load. ${esc(err.message)}</div>`;
   }
+}
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-download-report]");
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    await downloadReport(
+      `/api/admin/day-records/download?id=${encodeURIComponent(btn.dataset.downloadReport)}&format=${btn.dataset.format}`,
+      `daily-report-${btn.dataset.date}.${btn.dataset.format}`);
+  } catch (err) { alert(err.message); } finally { btn.disabled = false; }
+});
+for (const format of ["csv", "json"]) {
+  $(`#download-all-${format}`).addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await downloadReport(`/api/admin/day-records/download?all=1&format=${format}`, `daily-reports-all.${format}`);
+    } catch (err) { alert(err.message); } finally { btn.disabled = false; }
+  });
 }
 $("#close-day").addEventListener("click", async () => {
   if (!confirm("Close the day?\n\nToday's summary will be saved, and all orders, bills and waiter calls will be cleared for a fresh start.")) return;
