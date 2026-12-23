@@ -8,6 +8,12 @@
   to = "/table.html"
   status = 200
 
+# Table QR codes page (admin-only, opened from the admin button).
+[[redirects]]
+  from = "/qr-codes"
+  to = "/qr-codes.html"
+  status = 200
+
 # API: /api/* is handled by the single Netlify Function.
 [[redirects]]
   from = "/api/*"

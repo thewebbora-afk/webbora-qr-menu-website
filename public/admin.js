@@ -1,4 +1,5 @@
-// Admin homepage: password gate -> live orders (default); QR codes via button/tab.
+// Admin homepage: password gate -> live orders (default); Table QR codes
+// button opens the separate /qr-codes page (each QR downloadable as PNG).
 // The session token lives in sessionStorage (cleared when the tab closes)
 // and every admin API call is verified again on the server.
 const $ = (s) => document.querySelector(s);
@@ -108,7 +109,7 @@ function logout() {
 
 function showTab(name) {
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
-  ["qr", "orders", "bills", "menu", "photos", "days"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== name));
+  ["orders", "bills", "menu", "photos", "days"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== name));
   if (name === "photos") loadPhotos();
   if (name === "menu") loadMenuEditor();
   if (name === "days") loadDayRecords();
@@ -163,7 +164,6 @@ function render() {
     <div class="stat"><b>${liveOrders.length}</b>Live orders</div>
     <div class="stat"><b>${openBills.length} / ${state.tableCount}</b>Tables busy</div>
     <div class="stat"><b>${inr(openBills.reduce((s, b) => s + b.total, 0))}</b>Open bill total</div>`;
-  renderQr();
   renderOrders();
   renderBills();
 }
@@ -180,32 +180,6 @@ function renderWaiterCalls() {
         </div>`).join("")}</div>`
     : "";
   if (!calls.length) $("#alert-banner").classList.add("hidden");
-}
-
-// Each QR encodes the FULL table URL, so scanning opens that table's
-// menu directly — no typing, no table picker for the customer.
-function renderQr() {
-  $("#qr-example").textContent = `${location.origin}/table/1`;
-  $("#qr-grid").innerHTML = Array.from({ length: state.tableCount }, (_, i) => i + 1)
-    .map((n) => {
-      const url = `${location.origin}/table/${n}`;
-      let svg = "";
-      try {
-        const qr = qrcode(0, "M");
-        qr.addData(url);
-        qr.make();
-        svg = qr.createSvgTag({ cellSize: 6, margin: 8, scalable: true });
-      } catch {
-        svg = `<p class="muted">QR library failed to load — use the link below.</p>`;
-      }
-      return `<div class="card qr-card">
-        <span class="badge">Table ${n}</span>
-        <div style="margin:12px 0">${svg}</div>
-        <div class="url">${esc(url)}</div>
-        <a class="btn ghost small no-print" href="/table/${n}" target="_blank" rel="noopener">Open table page</a>
-      </div>`;
-    })
-    .join("");
 }
 
 function orderCard(o) {
@@ -262,10 +236,6 @@ document.addEventListener("click", async (e) => {
   const tab = e.target.closest("[data-tab]");
   if (tab) {
     showTab(tab.dataset.tab);
-    return;
-  }
-  if (e.target.closest("#qr-codes-btn")) {
-    showTab("qr");
     return;
   }
   try {
@@ -334,7 +304,6 @@ $("#sound-toggle").addEventListener("click", () => {
   updateSoundBtn();
   if (soundOn) { unlockAudio(); chime("order"); } // test sound so staff know it works
 });
-$("#print-qr")?.addEventListener("click", () => window.print());
 $("#sound-test").addEventListener("click", () => {
   if (!soundOn) { soundOn = true; localStorage.setItem("adminSound", "on"); updateSoundBtn(); }
   unlockAudio();

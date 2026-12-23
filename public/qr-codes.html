@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Table QR codes — The Urban Fork · WEBBORA sample</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">The Urban Fork<small>Table QR codes · sample by WEBBORA</small></div>
+    <a class="btn ghost small" href="/" style="color:var(--ivory);border-color:var(--ivory)">← Back to admin</a>
+  </div>
+</header>
+<main class="wrap">
+  <p class="muted" id="qr-intro">Download each table's QR code as a PNG image, then keep it on its table.
+    Scanning opens that table's menu directly (<code id="qr-example"></code>).</p>
+  <div class="qr-grid" id="qr-grid"><div class="card muted">Loading QR codes…</div></div>
+</main>
+<footer>WEBBORA — Websites That Work. Sample demo, not a live restaurant.</footer>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="/qr-codes.js"></script>
+</body>
+</html>
