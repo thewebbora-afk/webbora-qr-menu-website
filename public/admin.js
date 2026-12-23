@@ -4,7 +4,7 @@
 // and every admin API call is verified again on the server.
 const $ = (s) => document.querySelector(s);
 const inr = (n) => "₹" + n.toLocaleString("en-IN");
-let token = sessionStorage.getItem("adminToken") || "";
+let token = localStorage.getItem("adminToken") || "";
 let state = null;
 let pollTimer = null;
 let knownOrderIds = null; // null until first load (old items never chime)
@@ -89,9 +89,9 @@ async function login(e) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Login failed.");
     token = data.token;
-    sessionStorage.setItem("adminToken", token);
+    localStorage.setItem("adminToken", token);
     $("#password").value = "";
-    await enterAdmin();
+    const next=new URLSearchParams(location.search).get("next"); if(next==="/qr-codes"){location.replace(next);return;} await enterAdmin();
   } catch (err) {
     $("#login-error").textContent = err.message;
   } finally {
@@ -101,7 +101,7 @@ async function login(e) {
 
 function logout() {
   token = "";
-  sessionStorage.removeItem("adminToken");
+  localStorage.removeItem("adminToken");
   clearInterval(pollTimer);
   $("#admin").classList.add("hidden");
   $("#gate").classList.remove("hidden");

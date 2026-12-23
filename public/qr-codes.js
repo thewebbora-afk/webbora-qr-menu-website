@@ -56,14 +56,14 @@ function downloadQrPng(table, url) {
 }
 
 async function load() {
-  const token = sessionStorage.getItem("adminToken") || "";
+  const token = localStorage.getItem("adminToken") || "";
   let tableCount = 0;
   try {
     const res = await fetch("/api/admin/state", { headers: { authorization: `Bearer ${token}` } });
     if (!res.ok) throw new Error("not logged in");
     tableCount = (await res.json()).tableCount;
   } catch {
-    location.replace("/"); // back to the admin password gate
+    location.replace("/?next=/qr-codes"); // back to the admin password gate
     return;
   }
   $("#qr-example").textContent = `${location.origin}/table/1`;
