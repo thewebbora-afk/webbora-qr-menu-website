@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "vercel dev",
     "dev:netlify": "netlify dev",
-    "test": "node test/flow.test.mjs && node test/sheet-menu.test.mjs && node test/categories.test.mjs && node test/photos.test.mjs && node test/admin-menu-waiter.test.mjs && node test/takeaway.test.mjs && node test/day-reports.test.mjs && node test/admin-sound.test.mjs && node test/reallife.test.mjs && node test/location-check.test.mjs"
+    "test": "node test/flow.test.mjs && node test/sheet-menu.test.mjs && node test/categories.test.mjs && node test/photos.test.mjs && node test/admin-menu-waiter.test.mjs && node test/takeaway.test.mjs && node test/day-reports.test.mjs && node test/admin-sound.test.mjs && node test/reallife.test.mjs"
   },
   "type": "module",
   "version": "1.0.0"

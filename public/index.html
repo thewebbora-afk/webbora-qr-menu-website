@@ -74,31 +74,6 @@
         <div class="photo-status" id="gst-status"></div>
         <button class="btn gold big" id="gst-save" type="button">Save GST</button>
       </div>
-      <div class="card add-item" style="margin-bottom:16px">
-        <h3 style="margin:0;color:var(--green)">📍 Location check — table orders only</h3>
-        <p class="muted" style="margin:0">Stops fake orders from a photographed table QR used far away. <strong>Takeaway orders are never location-checked.</strong> Stand inside the cafe, tap <strong>Use my current location</strong>, choose what happens to far orders, then Save. If a customer's GPS is off, their order still comes — it shows “location not shared” so staff can confirm at the table.</p>
-        <label>Far table orders
-          <select id="loc-mode">
-            <option value="off">Off — no location check</option>
-            <option value="warn">Warn me — order comes, I see how far it was placed from</option>
-            <option value="block">Block — far table orders are refused</option>
-          </select>
-        </label>
-        <label>“At the cafe” distance
-          <select id="loc-radius">
-            <option value="100">Within 100 metres</option>
-            <option value="200">Within 200 metres</option>
-            <option value="300" selected>Within 300 metres (recommended)</option>
-            <option value="500">Within 500 metres</option>
-            <option value="1000">Within 1 km</option>
-          </select>
-        </label>
-        <div class="photo-status" id="loc-status"></div>
-        <span style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn ghost big" id="loc-capture" type="button">📍 Use my current location</button>
-          <button class="btn gold big" id="loc-save" type="button">Save location check</button>
-        </span>
-      </div>
       <form id="add-item-form" class="card add-item">
         <h3 style="margin:0;color:var(--green)">＋ Add new item</h3>
         <label>Dish name<input id="add-name" maxlength="80" required placeholder="e.g. Hakka Noodles"></label>

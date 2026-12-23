@@ -28,17 +28,6 @@ No build step.
   2 seconds, and resumes after a reload) immediately pops up **“Your order is ready!”** with the
   order number; staff then tap **Mark handed over** at pickup.
 - **Orders** reach the admin with the table number (admin auto-refreshes).
-- **📍 Location check (table orders only)** — stops fake orders from a photographed
-  table QR used far away. In admin **Menu** tab → **Location check**: stand inside
-  the cafe, tap **Use my current location**, pick **Off / Warn me / Block far
-  orders** and an "at the cafe" distance (default 300 m), then Save. Table
-  customers' phones may ask for location at order time; admin Live orders shows
-  **📍 At the café**, **⚠️ Placed about 2.4 km away**, or **Location not shared**.
-  If GPS is off/denied the order still goes through in every mode (staff confirm
-  at the table) — Block refuses only a known far location. **Takeaway orders are
-  never location-checked.** Only the distance is stored, never the customer's
-  exact coordinates. Optional env fallback: `RESTAURANT_LAT`, `RESTAURANT_LNG`,
-  `LOCATION_CHECK_MODE` (`warn`/`block`/`off`), `LOCATION_CHECK_RADIUS_METERS`.
 - **Call waiter** — customers tap **🔔 Call waiter** under the search bar;
   admin sees the call prominently (table + time) with a Done button.
   One call per table per minute (rate-limited).
