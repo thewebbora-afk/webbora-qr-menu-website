@@ -64,6 +64,18 @@ check("takeaway bills are billed immediately, one per order",
 const tableBill = state.data.bills.find((b) => b.table === 3);
 check("table bill still open/running", tableBill && tableBill.status === "open");
 
+console.log("prepared / ready popup flow");
+const ready = await call("POST", "/api/admin/order-status", { token, body: { orderId: t1.data.order.id, status: "ready" } });
+check("admin can mark takeaway order Prepared (ready + readyAt)",
+  ready.status === 200 && ready.data.order.status === "ready" && Boolean(ready.data.order.readyAt));
+const ownReady = await call("GET", `/api/order/${t1.data.order.id}?token=${encodeURIComponent(t1.data.token)}`);
+check("customer polling own order sees status ready (popup trigger)",
+  ownReady.status === 200 && ownReady.data.order.status === "ready");
+const tableReady = await call("POST", "/api/admin/order-status", { token, body: { orderId: tableOrder.data.order.id, status: "ready" } });
+check("table order cannot be marked prepared", tableReady.status === 400);
+const handed = await call("POST", "/api/admin/order-status", { token, body: { orderId: t1.data.order.id, status: "served" } });
+check("ready takeaway order can be marked handed over", handed.status === 200 && handed.data.order.status === "served");
+
 const pay = await call("POST", "/api/admin/bill-pay", { token, body: { billId: takeawayBills[0].id } });
 check("staff can mark takeaway bill paid at counter", pay.status === 200 && pay.data.bill.status === "paid");
 

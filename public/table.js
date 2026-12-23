@@ -2,7 +2,9 @@
 // Table QR (/table/N, also ?table=N): running table bill, order more,
 // call waiter. Takeaway QR (/takeaway, counter or from home): same menu,
 // but NO call waiter and NO order-more — after placing the order the
-// customer directly sees their order number + GST bill.
+// customer directly sees their order number + GST bill, and this page
+// polls their own order so a popup appears the moment admin taps
+// "Prepared ✓" ("Your order is ready!").
 // No admin links, no other-table navigation.
 const $ = (s) => document.querySelector(s);
 const inr = (n) => "₹" + n.toLocaleString("en-IN");
@@ -144,6 +146,12 @@ async function placeOrder() {
     if (!res.ok) throw new Error(data.error || "Could not place the order.");
     // Keep the private token so this device can re-check its own order.
     sessionStorage.setItem(`order-${data.order.id}`, data.token);
+    if (takeaway) {
+      // Remember the takeaway order on this device (survives reload)
+      // and watch it: popup when admin marks it Prepared.
+      try { localStorage.setItem("takeawayOrder", JSON.stringify({ id: data.order.id, token: data.token })); } catch { /* private mode */ }
+      watchTakeawayOrder(data.order.id, data.token);
+    }
     const o = data.order;
     $("#confirm-items").innerHTML = o.items
       .map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.price * i.qty)}</li>`)
@@ -156,6 +164,7 @@ async function placeOrder() {
          <div class="row muted"><span>GST (${o.gstPercent}%)</span><span>${inr(o.gstAmount)}</span></div>`;
       $("#confirm-total").textContent = inr(o.total);
       $("#confirm-bill").textContent = `Please show order number ${o.id} at the counter and pay ${inr(o.total)}.`;
+      $("#confirm-status").textContent = "⏳ Your order is being prepared — keep this page open, we will pop up here when it is ready.";
       $("#confirm-hint").classList.add("hidden");
       $("#order-more").classList.add("hidden");
     } else {
@@ -274,3 +283,56 @@ document.addEventListener("click", (e) => {
   document.querySelectorAll("[data-veg]").forEach((b) => b.classList.toggle("active", b === btn));
   renderMenu();
 });
+
+// ---- Takeaway "order ready" popup ----
+// Polls ONLY this customer's own order (private token) every 2 seconds.
+// When admin taps "Prepared ✓", status becomes "ready" and the popup
+// shows with the order number. Stops after ready/handed-over.
+let readyPollTimer = null;
+let readyPopupShownFor = null;
+function showReadyPopup(order) {
+  if (readyPopupShownFor === order.id) return;
+  readyPopupShownFor = order.id;
+  $("#ready-modal-title").textContent = "Your order is ready!";
+  $("#ready-modal-text").textContent =
+    `🥡 TAKEAWAY · Order #${order.id} is prepared. Please come to the counter, show order number ${order.id} and collect it.`;
+  $("#ready-modal").classList.remove("hidden");
+  const status = $("#confirm-status");
+  if (status) status.textContent = `✅ Order #${order.id} is ready — please collect it from the counter.`;
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+function watchTakeawayOrder(orderId, token) {
+  clearInterval(readyPollTimer);
+  const check = async () => {
+    try {
+      const res = await fetch(`/api/order/${orderId}?token=${encodeURIComponent(token)}`, { cache: "no-store" });
+      if (!res.ok) return; // transient / order cleared at close-day
+      const { order } = await res.json();
+      if (order.status === "ready") {
+        showReadyPopup(order);
+        clearInterval(readyPollTimer);
+      } else if (order.status === "served") {
+        clearInterval(readyPollTimer);
+        try { localStorage.removeItem("takeawayOrder"); } catch { /* ignore */ }
+      } else {
+        const status = $("#confirm-status");
+        if (status && !$("#confirm-view").classList.contains("hidden")) {
+          status.textContent = order.status === "preparing"
+            ? `👨‍🍳 Order #${order.id} is being prepared — keep this page open, we will pop up here when it is ready.`
+            : `⏳ Order #${order.id} received — keep this page open, we will pop up here when it is ready.`;
+        }
+      }
+    } catch { /* offline moment — next poll retries */ }
+  };
+  check();
+  readyPollTimer = setInterval(check, 2000);
+}
+$("#ready-modal-close").addEventListener("click", () => $("#ready-modal").classList.add("hidden"));
+// Returning takeaway customer (page reload / reopened): resume watching
+// their last order so the ready popup still reaches them.
+if (takeaway) {
+  try {
+    const saved = JSON.parse(localStorage.getItem("takeawayOrder") || "null");
+    if (saved?.id && saved?.token) watchTakeawayOrder(saved.id, saved.token);
+  } catch { /* no saved order */ }
+}

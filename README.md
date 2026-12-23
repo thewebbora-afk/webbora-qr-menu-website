@@ -18,7 +18,10 @@ No build step.
   no call-waiter and **no order-more**: after placing the order the customer directly sees their
   **order number + GST bill** (items, subtotal, GST, total). The order appears in admin
   **Live orders** labelled **🥡 TAKEAWAY** with its order number; each takeaway order is its own
-  bill (already generated), which staff mark paid at the counter.
+  bill (already generated), which staff mark paid at the counter. When the food is done, staff tap
+  **Prepared ✓** on the order — the customer's takeaway page (which polls their own order every
+  2 seconds, and resumes after a reload) immediately pops up **“Your order is ready!”** with the
+  order number; staff then tap **Mark handed over** at pickup.
 - **Orders** reach the admin with the table number (admin auto-refreshes).
 - **Call waiter** — customers tap **🔔 Call waiter** under the search bar;
   admin sees the call prominently (table + time) with a Done button.

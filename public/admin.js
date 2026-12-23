@@ -183,20 +183,28 @@ function renderWaiterCalls() {
 }
 
 function orderCard(o) {
-  const next = o.status === "placed" ? "preparing" : o.status === "preparing" ? "served" : null;
   const isTakeaway = o.type === "takeaway";
+  // Takeaway: Start preparing -> Prepared ✓ (customer gets a popup)
+  // -> Mark handed over. Table flow unchanged.
+  const actions = [];
+  if (o.status === "placed") actions.push({ next: "preparing", label: "Start preparing" });
+  if (isTakeaway && (o.status === "placed" || o.status === "preparing")) {
+    actions.push({ next: "ready", label: "Prepared ✓", gold: true });
+  }
+  if (o.status === "ready") actions.push({ next: "served", label: "Mark handed over" });
+  if (!isTakeaway && o.status === "preparing") actions.push({ next: "served", label: "Mark served" });
   return `<div class="card">
     <div class="row">
       <div><strong>${isTakeaway ? "🥡 TAKEAWAY" : `Table ${o.table}`}</strong> · Order #${o.id}
         ${isTakeaway ? `<span class="pill billed">TAKEAWAY</span>` : ""}
-        <span class="pill">${esc(o.status)}</span>
+        <span class="pill${o.status === "ready" ? " paid" : ""}">${o.status === "ready" ? "prepared ✓ ready" : esc(o.status)}</span>
         <div class="muted">${new Date(o.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</div>
       </div>
       <div class="total">${inr(o.total)}</div>
     </div>
     <ul class="items">${o.items.map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.price * i.qty)}</li>`).join("")}</ul>
     ${o.note ? `<p class="muted">Note: ${esc(o.note)}</p>` : ""}
-    ${next ? `<div class="actions"><button class="btn small" data-order-status="${o.id}" data-next="${next}">${next === "preparing" ? "Start preparing" : isTakeaway ? "Mark handed over" : "Mark served"}</button></div>` : ""}
+    ${actions.length ? `<div class="actions">${actions.map((a) => `<button class="btn ${a.gold ? "gold " : ""}small" data-order-status="${o.id}" data-next="${a.next}">${a.label}</button>`).join("")}</div>` : ""}
   </div>`;
 }
 

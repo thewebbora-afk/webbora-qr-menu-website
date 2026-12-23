@@ -62,6 +62,7 @@
     <div id="confirm-breakdown" style="text-align:left"></div>
     <div class="row"><strong>Order total</strong><span class="total" id="confirm-total"></span></div>
     <p class="muted" id="confirm-bill"></p>
+    <p id="confirm-status" role="status"></p>
     <p class="muted" id="confirm-hint">Please pay at the counter when you are done. Want something more? Order again — it adds to the same table bill.</p>
     <button class="btn" id="order-more">Order more</button>
   </div>
@@ -71,6 +72,16 @@
   <div class="wrap">
     <span id="cart-summary"></span>
     <button class="btn gold" id="view-cart">View order</button>
+  </div>
+</div>
+
+<!-- Takeaway "order ready" popup: shown when admin taps Prepared -->
+<div class="modal hidden" id="ready-modal" role="alertdialog" aria-labelledby="ready-modal-title">
+  <div class="modal-card">
+    <div style="font-size:52px" aria-hidden="true">🥡</div>
+    <h2 id="ready-modal-title">Your order is ready!</h2>
+    <p id="ready-modal-text"></p>
+    <button class="btn gold big" type="button" id="ready-modal-close">Okay, coming ✓</button>
   </div>
 </div>
 
