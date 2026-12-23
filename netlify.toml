@@ -8,6 +8,12 @@
   to = "/table.html"
   status = 200
 
+# Takeaway page (counter QR / from home): same menu page, takeaway mode.
+[[redirects]]
+  from = "/takeaway"
+  to = "/table.html"
+  status = 200
+
 # Table QR codes page (admin-only, opened from the admin button).
 [[redirects]]
   from = "/qr-codes"

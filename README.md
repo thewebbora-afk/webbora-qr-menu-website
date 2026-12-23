@@ -13,6 +13,12 @@ No build step.
 - **Table page (`/table/N`)** — open to customers via QR, no password.
   Menu → cart → place order. The customer sees only their own confirmation;
   there are no admin links and no way to jump to another table.
+- **Takeaway QR (`/takeaway`)** — the first card on the `/qr-codes` page (Download PNG included).
+  Keep it at the counter, or share it so customers can order from home. Same menu, no password,
+  no call-waiter and **no order-more**: after placing the order the customer directly sees their
+  **order number + GST bill** (items, subtotal, GST, total). The order appears in admin
+  **Live orders** labelled **🥡 TAKEAWAY** with its order number; each takeaway order is its own
+  bill (already generated), which staff mark paid at the counter.
 - **Orders** reach the admin with the table number (admin auto-refreshes).
 - **Call waiter** — customers tap **🔔 Call waiter** under the search bar;
   admin sees the call prominently (table + time) with a Done button.

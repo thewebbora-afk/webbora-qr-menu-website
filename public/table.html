@@ -40,7 +40,7 @@
 
 <main class="wrap hidden" id="checkout-view">
   <div class="card sheet">
-    <h2 style="color:var(--green);margin-top:0">Your order</h2>
+    <h2 style="color:var(--green);margin-top:0" id="checkout-title">Your order</h2>
     <ul class="items" id="checkout-items"></ul>
     <div id="checkout-breakdown"></div>
     <div class="row"><strong>Total</strong><span class="total" id="checkout-total"></span></div>
@@ -59,9 +59,10 @@
     <span class="badge">Order placed</span>
     <h2 style="color:var(--green)" id="confirm-title"></h2>
     <ul class="items" id="confirm-items" style="text-align:left"></ul>
+    <div id="confirm-breakdown" style="text-align:left"></div>
     <div class="row"><strong>Order total</strong><span class="total" id="confirm-total"></span></div>
     <p class="muted" id="confirm-bill"></p>
-    <p class="muted">Please pay at the counter when you are done. Want something more? Order again — it adds to the same table bill.</p>
+    <p class="muted" id="confirm-hint">Please pay at the counter when you are done. Want something more? Order again — it adds to the same table bill.</p>
     <button class="btn" id="order-more">Order more</button>
   </div>
 </main>

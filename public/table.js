@@ -1,11 +1,16 @@
-// Customer table page — opened directly from the table QR (/table/N,
-// also accepts ?table=N). No admin links, no other-table navigation.
+// Customer page — opened directly from a QR code, no password.
+// Table QR (/table/N, also ?table=N): running table bill, order more,
+// call waiter. Takeaway QR (/takeaway, counter or from home): same menu,
+// but NO call waiter and NO order-more — after placing the order the
+// customer directly sees their order number + GST bill.
+// No admin links, no other-table navigation.
 const $ = (s) => document.querySelector(s);
 const inr = (n) => "₹" + n.toLocaleString("en-IN");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const pathMatch = location.pathname.match(/\/table\/(\d+)/);
 const table = Number(pathMatch?.[1] || new URLSearchParams(location.search).get("table"));
+const takeaway = /^\/takeaway\/?$/.test(location.pathname) || /(?:^|[?&])takeaway=1(?:&|$)/.test(location.search || "");
 let menu = [];
 let category = "All";
 let query = "";
@@ -130,7 +135,7 @@ async function placeOrder() {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        table,
+        ...(takeaway ? { takeaway: true } : { table }),
         items: [...cart.entries()].map(([id, qty]) => ({ id, qty })),
         note: $("#note").value,
       }),
@@ -139,12 +144,26 @@ async function placeOrder() {
     if (!res.ok) throw new Error(data.error || "Could not place the order.");
     // Keep the private token so this device can re-check its own order.
     sessionStorage.setItem(`order-${data.order.id}`, data.token);
-    $("#confirm-title").textContent = `Order #${data.order.id} · Table ${data.order.table}`;
-    $("#confirm-items").innerHTML = data.order.items
+    const o = data.order;
+    $("#confirm-items").innerHTML = o.items
       .map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.price * i.qty)}</li>`)
       .join("");
-    $("#confirm-total").textContent = inr(data.order.total) + (data.order.gstAmount ? ` (incl. GST ${inr(data.order.gstAmount)})` : "");
-    $("#confirm-bill").textContent = `Your table's running bill so far: ${inr(data.billTotal)} (all orders at this table combine into one bill).`;
+    if (takeaway) {
+      // Takeaway: order number + full GST bill straight away, no order-more.
+      $("#confirm-title").textContent = `🥡 TAKEAWAY · Order #${o.id}`;
+      $("#confirm-breakdown").innerHTML =
+        `<div class="row muted"><span>Subtotal</span><span>${inr(o.subtotal)}</span></div>
+         <div class="row muted"><span>GST (${o.gstPercent}%)</span><span>${inr(o.gstAmount)}</span></div>`;
+      $("#confirm-total").textContent = inr(o.total);
+      $("#confirm-bill").textContent = `Please show order number ${o.id} at the counter and pay ${inr(o.total)}.`;
+      $("#confirm-hint").classList.add("hidden");
+      $("#order-more").classList.add("hidden");
+    } else {
+      $("#confirm-title").textContent = `Order #${o.id} · Table ${o.table}`;
+      $("#confirm-breakdown").innerHTML = "";
+      $("#confirm-total").textContent = inr(o.total) + (o.gstAmount ? ` (incl. GST ${inr(o.gstAmount)})` : "");
+      $("#confirm-bill").textContent = `Your table's running bill so far: ${inr(data.billTotal)} (all orders at this table combine into one bill).`;
+    }
     cart.clear();
     $("#note").value = "";
     renderMenu();
@@ -191,17 +210,24 @@ $("#place-order").addEventListener("click", placeOrder);
 $("#order-more").addEventListener("click", () => show("menu-view"));
 
 (async function init() {
-  if (!Number.isInteger(table) || table < 1) {
+  if (takeaway) {
+    document.title = "The Urban Fork — Takeaway Menu · WEBBORA sample";
+    $("#table-label").textContent = "🥡 Takeaway · Order from the counter or from home — your order number comes right after you order.";
+    $("#checkout-title").textContent = "Your takeaway order";
+    $("#call-waiter").classList.add("hidden"); // no waiter for takeaway
+    $("#call-status").classList.add("hidden");
+  } else if (!Number.isInteger(table) || table < 1) {
     $("#table-label").textContent = "Please scan the QR code on your table to open its menu.";
     return;
+  } else {
+    $("#table-label").textContent = `Table ${table} · Scan, order, relax — no waiting for a waiter.`;
   }
-  $("#table-label").textContent = `Table ${table} · Scan, order, relax — no waiting for a waiter.`;
   try {
     const res = await fetch("/api/menu");
     const data = await res.json();
     menu = data.menu;
     gstPercent = Number(data.gstPercent) || 0;
-    if (table > data.tableCount) {
+    if (!takeaway && table > data.tableCount) {
       $("#table-label").textContent = "This table number does not exist. Please scan the QR on your table.";
       return;
     }

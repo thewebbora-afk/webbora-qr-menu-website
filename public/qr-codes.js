@@ -1,4 +1,5 @@
-// Table QR codes page — opened from the admin "Table QR codes" button.
+// QR codes page — table QRs + the takeaway QR (counter / from home),
+// opened from the admin "Table QR codes" button.
 // Admin-only: the session token (sessionStorage, same origin) is verified
 // server-side via /api/admin/state before any QR is shown. Without a valid
 // session this page sends staff back to the password gate.
@@ -15,9 +16,9 @@ function makeQr(url) {
   return qr;
 }
 
-// Draw the QR onto a canvas (white background + quiet zone + table label)
-// and download it as a PNG, e.g. table-5-qr.png.
-function downloadQrPng(table, url) {
+// Draw the QR onto a canvas (white background + quiet zone + label)
+// and download it as a PNG, e.g. table-5-qr.png / takeaway-qr.png.
+function downloadQrPng(label, filename, subtitle, url) {
   const qr = makeQr(url);
   const modules = qr.getModuleCount();
   const cell = 24; // px per module -> crisp print-size PNG
@@ -39,15 +40,15 @@ function downloadQrPng(table, url) {
   ctx.fillStyle = "#173f2c";
   ctx.textAlign = "center";
   ctx.font = "bold 56px Georgia, serif";
-  ctx.fillText(`Table ${table}`, canvas.width / 2, qrSize + 62);
+  ctx.fillText(label, canvas.width / 2, qrSize + 62);
   ctx.fillStyle = "#6b6250";
   ctx.font = "30px Arial, sans-serif";
-  ctx.fillText("Scan to see the menu & order", canvas.width / 2, qrSize + 100);
+  ctx.fillText(subtitle, canvas.width / 2, qrSize + 100);
   canvas.toBlob((blob) => {
     if (!blob) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `table-${table}-qr.png`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -67,7 +68,22 @@ async function load() {
     return;
   }
   $("#qr-example").textContent = `${location.origin}/table/1`;
-  $("#qr-grid").innerHTML = Array.from({ length: tableCount }, (_, i) => i + 1)
+  const takeawayUrl = `${location.origin}/takeaway`;
+  let takeawaySvg = "";
+  try {
+    takeawaySvg = makeQr(takeawayUrl).createSvgTag({ cellSize: 6, margin: 8, scalable: true });
+  } catch {
+    takeawaySvg = `<p class="muted">QR library failed to load — use the link below.</p>`;
+  }
+  const takeawayCard = `<div class="card qr-card">
+        <span class="badge">🥡 Takeaway</span>
+        <div style="margin:12px 0">${takeawaySvg}</div>
+        <div class="url">${esc(takeawayUrl)}</div>
+        <p class="muted" style="margin:0 0 10px">Keep at the counter, or share it — customers can also order takeaway from home.</p>
+        <button class="btn gold" type="button" data-download-takeaway>⬇ Download PNG</button>
+        <p style="margin:10px 0 0"><a class="btn ghost small" href="/takeaway" target="_blank" rel="noopener">Open takeaway page</a></p>
+      </div>`;
+  $("#qr-grid").innerHTML = takeawayCard + Array.from({ length: tableCount }, (_, i) => i + 1)
     .map((n) => {
       const url = `${location.origin}/table/${n}`;
       let svg = "";
@@ -88,11 +104,15 @@ async function load() {
 }
 
 document.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-download-qr]");
-  if (!btn) return;
-  const n = Number(btn.dataset.downloadQr);
   try {
-    downloadQrPng(n, `${location.origin}/table/${n}`);
+    if (e.target.closest("[data-download-takeaway]")) {
+      downloadQrPng("Takeaway", "takeaway-qr.png", "Scan to order takeaway", `${location.origin}/takeaway`);
+      return;
+    }
+    const btn = e.target.closest("[data-download-qr]");
+    if (!btn) return;
+    const n = Number(btn.dataset.downloadQr);
+    downloadQrPng(`Table ${n}`, `table-${n}-qr.png`, "Scan to see the menu & order", `${location.origin}/table/${n}`);
   } catch {
     alert("Download failed — please refresh and try again.");
   }

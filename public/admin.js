@@ -144,7 +144,7 @@ async function refresh() {
     }
     if (newOrders.length) {
       chime("order");
-      const tables = newOrders.map((o) => `Table ${o.table}`).join(", ");
+      const tables = newOrders.map((o) => (o.type === "takeaway" ? `🥡 TAKEAWAY #${o.id}` : `Table ${o.table}`)).join(", ");
       showBanner(`🧾 New order — ${tables}`);
       flashTitle(`🧾 New order — ${tables}`);
     }
@@ -162,7 +162,7 @@ function render() {
   $("#stats").innerHTML = `
     <div class="stat"><b>${(state.waiterCalls || []).length}</b>Waiter calls</div>
     <div class="stat"><b>${liveOrders.length}</b>Live orders</div>
-    <div class="stat"><b>${openBills.length} / ${state.tableCount}</b>Tables busy</div>
+    <div class="stat"><b>${openBills.filter((b) => b.type !== "takeaway").length} / ${state.tableCount}</b>Tables busy</div>
     <div class="stat"><b>${inr(openBills.reduce((s, b) => s + b.total, 0))}</b>Open bill total</div>`;
   renderOrders();
   renderBills();
@@ -184,9 +184,11 @@ function renderWaiterCalls() {
 
 function orderCard(o) {
   const next = o.status === "placed" ? "preparing" : o.status === "preparing" ? "served" : null;
+  const isTakeaway = o.type === "takeaway";
   return `<div class="card">
     <div class="row">
-      <div><strong>Table ${o.table}</strong> · Order #${o.id}
+      <div><strong>${isTakeaway ? "🥡 TAKEAWAY" : `Table ${o.table}`}</strong> · Order #${o.id}
+        ${isTakeaway ? `<span class="pill billed">TAKEAWAY</span>` : ""}
         <span class="pill">${esc(o.status)}</span>
         <div class="muted">${new Date(o.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</div>
       </div>
@@ -194,7 +196,7 @@ function orderCard(o) {
     </div>
     <ul class="items">${o.items.map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.price * i.qty)}</li>`).join("")}</ul>
     ${o.note ? `<p class="muted">Note: ${esc(o.note)}</p>` : ""}
-    ${next ? `<div class="actions"><button class="btn small" data-order-status="${o.id}" data-next="${next}">${next === "preparing" ? "Start preparing" : "Mark served"}</button></div>` : ""}
+    ${next ? `<div class="actions"><button class="btn small" data-order-status="${o.id}" data-next="${next}">${next === "preparing" ? "Start preparing" : isTakeaway ? "Mark handed over" : "Mark served"}</button></div>` : ""}
   </div>`;
 }
 
@@ -212,11 +214,12 @@ function renderBills() {
         .map((b) => {
           const orders = state.orders.filter((o) => b.orderIds.includes(o.id));
           const lines = orders.flatMap((o) => o.items);
+          const isTakeaway = b.type === "takeaway";
           return `<div class="card">
             <div class="row">
-              <div><strong>Table ${b.table}</strong> · Bill #${b.id}
+              <div><strong>${isTakeaway ? "🥡 TAKEAWAY" : `Table ${b.table}`}</strong> · Bill #${b.id}${isTakeaway && orders[0] ? ` · Order #${orders[0].id}` : ""}
                 <span class="pill ${b.status}">${b.status === "open" ? "running" : b.status}</span>
-                <div class="muted">${orders.length} order${orders.length === 1 ? "" : "s"} combined</div>
+                <div class="muted">${isTakeaway ? "Takeaway bill — customer already has the GST bill" : `${orders.length} order${orders.length === 1 ? "" : "s"} combined`}</div>
               </div>
               <div class="total">${inr(b.total)}</div>
             </div>
@@ -224,7 +227,7 @@ function renderBills() {
             ${orders.reduce((sum, o) => sum + (o.gstAmount || 0), 0) > 0 ? `<div class="muted">Including GST ${inr(orders.reduce((sum, o) => sum + (o.gstAmount || 0), 0))}</div>` : ""}
             <div class="actions">
               ${b.status === "open" ? `<button class="btn small" data-bill-generate="${b.id}">Generate bill</button>` : ""}
-              ${b.status !== "paid" ? `<button class="btn gold small" data-bill-pay="${b.id}">Mark paid</button>` : `<span class="muted">Paid ${b.paidAt ? new Date(b.paidAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : ""} — table is free for a fresh bill.</span>`}
+              ${b.status !== "paid" ? `<button class="btn gold small" data-bill-pay="${b.id}">Mark paid</button>` : `<span class="muted">Paid ${b.paidAt ? new Date(b.paidAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : ""}${isTakeaway ? "." : " — table is free for a fresh bill."}</span>`}
             </div>
           </div>`;
         })
@@ -486,7 +489,7 @@ async function loadDayRecords() {
         <summary style="cursor:pointer"><strong>${esc(r.date)}</strong> · ${r.totalOrders} orders · ${inr(r.totalSales)} sales${r.gstCollected ? ` · GST ${inr(r.gstCollected)}` : ""}</summary>
         <p class="muted">Closed ${new Date(r.closedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
         <h4 style="color:var(--green);margin:10px 0 4px">Per-table totals</h4>
-        <ul class="items">${Object.entries(r.perTable).sort((a,b)=>a[0]-b[0]).map(([t, amt]) => `<li>Table ${esc(t)} — ${inr(amt)}</li>`).join("") || "<li>No orders</li>"}</ul>
+        <ul class="items">${Object.entries(r.perTable).sort((a,b)=>String(a[0]).localeCompare(String(b[0]), undefined, {numeric:true})).map(([t, amt]) => `<li>${t === "TAKEAWAY" ? "🥡 TAKEAWAY" : `Table ${esc(t)}`} — ${inr(amt)}</li>`).join("") || "<li>No orders</li>"}</ul>
         <h4 style="color:var(--green);margin:10px 0 4px">Items sold</h4>
         <ul class="items">${r.itemsSold.map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.amount)}</li>`).join("") || "<li>Nothing sold</li>"}</ul>
       </details>`).join("")
