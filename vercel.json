@@ -1,1 +1,70 @@
-{"$schema": "https://openapi.vercel.sh/vercel.json", "headers": [{"headers": [{"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "X-Frame-Options", "value": "DENY"}, {"key": "Referrer-Policy", "value": "no-referrer"}, {"key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()"}, {"key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"}, {"key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains"}, {"key": "Cross-Origin-Opener-Policy", "value": "same-origin"}], "source": "/(.*)"}], "redirects": [{"destination": "/", "permanent": false, "source": "/admin"}], "rewrites": [{"source": "/api/table/:n/call-waiter", "destination": "/api/table/:n?call-waiter=1"}, {"destination": "/table.html", "source": "/table/:n"}, {"destination": "/qr-codes.html", "source": "/qr-codes"}, {"destination": "/table.html", "source": "/takeaway"}]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        }
+      ],
+      "source": "/(.*)"
+    }
+  ],
+  "redirects": [
+    {
+      "destination": "/",
+      "permanent": false,
+      "source": "/admin"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/table/:n/call-waiter",
+      "destination": "/api/table/:n?call-waiter=1"
+    },
+    {
+      "destination": "/table.html",
+      "source": "/table/:n"
+    },
+    {
+      "destination": "/qr-codes.html",
+      "source": "/qr-codes"
+    },
+    {
+      "destination": "/table.html",
+      "source": "/takeaway"
+    }
+  ],
+  "functions": {
+    "api/**/*.mjs": {
+      "regions": [
+        "bom1"
+      ]
+    }
+  }
+}
