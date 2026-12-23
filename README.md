@@ -15,7 +15,12 @@ No build step.
   there are no admin links and no way to jump to another table.
 - **Takeaway QR (`/takeaway`)** — the first card on the `/qr-codes` page (Download PNG included).
   Keep it at the counter, or share it so customers can order from home. Same menu, no password,
-  no call-waiter and **no order-more**: after placing the order the customer directly sees their
+  no call-waiter and **no order-more**. Takeaway checkout requires a **valid Indian mobile
+  number** (10 digits starting 6–9, `+91`/`0` prefix accepted, stored as `+91XXXXXXXXXX`) —
+  it is shown in admin **Live orders** and on the takeaway bill as a tap-to-call link so staff
+  can **call to confirm** the order (stops fake orders from home), and it is kept in the daily
+  report (admin view + CSV/JSON download) until that report auto-deletes. Table orders don't
+  need a number. After placing the order the customer directly sees their
   **order number + GST bill** (items, subtotal, GST, total). The order appears in admin
   **Live orders** labelled **🥡 TAKEAWAY** with its order number; each takeaway order is its own
   bill (already generated), which staff mark paid at the counter. When the food is done, staff tap

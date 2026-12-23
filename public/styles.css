@@ -19,7 +19,7 @@ button,input,textarea{font:inherit}
 .btn.gold{background:var(--gold);color:#2a2110;font-weight:700}
 .btn.ghost{background:transparent;color:var(--green);border:1.5px solid var(--green)}
 .btn.small{padding:7px 14px;font-size:13px}
-input[type=password],textarea{width:100%;padding:12px 14px;border:1.5px solid #d8cdb2;border-radius:12px;background:#fff;font-size:16px}
+input[type=password],input[type=tel],textarea{width:100%;padding:12px 14px;border:1.5px solid #d8cdb2;border-radius:12px;background:#fff;font-size:16px}
 .error{color:var(--danger);min-height:20px;font-size:14px}
 .muted{color:var(--muted);font-size:14px}
 /* login gate */

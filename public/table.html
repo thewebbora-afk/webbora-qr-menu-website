@@ -44,6 +44,9 @@
     <ul class="items" id="checkout-items"></ul>
     <div id="checkout-breakdown"></div>
     <div class="row"><strong>Total</strong><span class="total" id="checkout-total"></span></div>
+    <!-- Takeaway only: contact number so staff can call to confirm -->
+    <p class="hidden" id="contact-wrap"><label class="muted" for="contact-number">📞 Your mobile number (required — we will call to confirm your order)</label>
+    <input type="tel" id="contact-number" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="e.g. 98765 43210"></p>
     <p><label class="muted" for="note">Note for the kitchen (optional)</label>
     <textarea id="note" rows="2" maxlength="200" placeholder="Less spicy, no onion…"></textarea></p>
     <div class="error" id="checkout-error" role="alert"></div>

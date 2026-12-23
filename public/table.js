@@ -128,16 +128,36 @@ function renderCheckout() {
   $("#checkout-total").textContent = inr(cartTotal());
 }
 
+// Same Indian-mobile rule as the server: 10 digits starting 6-9,
+// with optional +91 / 91 / 0 prefix. Returns +91XXXXXXXXXX or null.
+function normalizeIndianMobile(v) {
+  let digits = String(v || "").replace(/[\s\-()]/g, "");
+  if (digits.startsWith("+91")) digits = digits.slice(3);
+  else if (/^91\d{10}$/.test(digits)) digits = digits.slice(2);
+  else if (/^0\d{10}$/.test(digits)) digits = digits.slice(1);
+  return /^[6-9]\d{9}$/.test(digits) ? `+91${digits}` : null;
+}
+
 async function placeOrder() {
   const btn = $("#place-order");
-  btn.disabled = true;
   $("#checkout-error").textContent = "";
+  // Takeaway authentication: no valid contact number, no order.
+  let contactNumber = null;
+  if (takeaway) {
+    contactNumber = normalizeIndianMobile($("#contact-number").value);
+    if (!contactNumber) {
+      $("#checkout-error").textContent = "Please enter a valid 10-digit mobile number — we will call it to confirm your takeaway order.";
+      $("#contact-number").focus();
+      return;
+    }
+  }
+  btn.disabled = true;
   try {
     const res = await fetch("/api/order", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        ...(takeaway ? { takeaway: true } : { table }),
+        ...(takeaway ? { takeaway: true, contactNumber } : { table }),
         items: [...cart.entries()].map(([id, qty]) => ({ id, qty })),
         note: $("#note").value,
       }),
@@ -163,8 +183,9 @@ async function placeOrder() {
         `<div class="row muted"><span>Subtotal</span><span>${inr(o.subtotal)}</span></div>
          <div class="row muted"><span>GST (${o.gstPercent}%)</span><span>${inr(o.gstAmount)}</span></div>`;
       $("#confirm-total").textContent = inr(o.total);
-      $("#confirm-bill").textContent = `Please show order number ${o.id} at the counter and pay ${inr(o.total)}.`;
+      $("#confirm-bill").textContent = `Please show order number ${o.id} at the counter and pay ${inr(o.total)}.${o.contactNumber ? ` We may call ${o.contactNumber} to confirm your order.` : ""}`;
       $("#confirm-status").textContent = "⏳ Your order is being prepared — keep this page open, we will pop up here when it is ready.";
+      try { localStorage.setItem("takeawayContact", o.contactNumber || contactNumber); } catch { /* private mode */ }
       $("#confirm-hint").classList.add("hidden");
       $("#order-more").classList.add("hidden");
     } else {
@@ -223,6 +244,8 @@ $("#order-more").addEventListener("click", () => show("menu-view"));
     document.title = "The Urban Fork — Takeaway Menu · WEBBORA sample";
     $("#table-label").textContent = "🥡 Takeaway · Order from the counter or from home — your order number comes right after you order.";
     $("#checkout-title").textContent = "Your takeaway order";
+    $("#contact-wrap").classList.remove("hidden"); // contact number required
+    try { $("#contact-number").value = localStorage.getItem("takeawayContact") || ""; } catch { /* private mode */ }
     $("#call-waiter").classList.add("hidden"); // no waiter for takeaway
     $("#call-status").classList.add("hidden");
   } else if (!Number.isInteger(table) || table < 1) {

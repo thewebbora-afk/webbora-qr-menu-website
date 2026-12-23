@@ -203,6 +203,7 @@ function orderCard(o) {
       <div class="total">${inr(o.total)}</div>
     </div>
     <ul class="items">${o.items.map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.price * i.qty)}</li>`).join("")}</ul>
+    ${isTakeaway && o.contactNumber ? `<p>📞 <a href="tel:${esc(o.contactNumber)}"><strong>${esc(o.contactNumber)}</strong></a> <span class="muted">— call to confirm this order</span></p>` : ""}
     ${o.note ? `<p class="muted">Note: ${esc(o.note)}</p>` : ""}
     ${actions.length ? `<div class="actions">${actions.map((a) => `<button class="btn ${a.gold ? "gold " : ""}small" data-order-status="${o.id}" data-next="${a.next}">${a.label}</button>`).join("")}</div>` : ""}
   </div>`;
@@ -227,7 +228,7 @@ function renderBills() {
             <div class="row">
               <div><strong>${isTakeaway ? "🥡 TAKEAWAY" : `Table ${b.table}`}</strong> · Bill #${b.id}${isTakeaway && orders[0] ? ` · Order #${orders[0].id}` : ""}
                 <span class="pill ${b.status}">${b.status === "open" ? "running" : b.status}</span>
-                <div class="muted">${isTakeaway ? "Takeaway bill — customer already has the GST bill" : `${orders.length} order${orders.length === 1 ? "" : "s"} combined`}</div>
+                <div class="muted">${isTakeaway ? "Takeaway bill — customer already has the GST bill" : `${orders.length} order${orders.length === 1 ? "" : "s"} combined`}${isTakeaway && (b.contactNumber || orders[0]?.contactNumber) ? ` · 📞 <a href="tel:${esc(b.contactNumber || orders[0].contactNumber)}">${esc(b.contactNumber || orders[0].contactNumber)}</a>` : ""}</div>
               </div>
               <div class="total">${inr(b.total)}</div>
             </div>
@@ -522,6 +523,8 @@ async function loadDayRecords() {
         <ul class="items">${Object.entries(r.perTable).sort((a,b)=>String(a[0]).localeCompare(String(b[0]), undefined, {numeric:true})).map(([t, amt]) => `<li>${t === "TAKEAWAY" ? "🥡 TAKEAWAY" : `Table ${esc(t)}`} — ${inr(amt)}</li>`).join("") || "<li>No orders</li>"}</ul>
         <h4 style="color:var(--green);margin:10px 0 4px">Items sold</h4>
         <ul class="items">${r.itemsSold.map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.amount)}</li>`).join("") || "<li>Nothing sold</li>"}</ul>
+        ${(r.takeawayContacts || []).length ? `<h4 style="color:var(--green);margin:10px 0 4px">Takeaway contacts</h4>
+        <ul class="items">${r.takeawayContacts.map((c) => `<li>🥡 Order #${c.orderId} — 📞 <a href="tel:${esc(c.contactNumber)}">${esc(c.contactNumber)}</a> — ${inr(c.total)}</li>`).join("")}</ul>` : ""}
       </details>`).join("")
       : `<div class="card muted">No closed days yet. Your first day summary will appear here after you close the day.</div>`;
   } catch (err) {
