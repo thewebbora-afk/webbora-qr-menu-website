@@ -59,12 +59,5 @@
       "destination": "/table.html",
       "source": "/takeaway"
     }
-  ],
-  "functions": {
-    "api/**/*.mjs": {
-      "regions": [
-        "bom1"
-      ]
-    }
-  }
+  ]
 }
