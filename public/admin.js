@@ -1,4 +1,4 @@
-// Admin homepage: password gate -> table QR codes -> orders & bills.
+// Admin homepage: password gate -> live orders (default); QR codes via button/tab.
 // The session token lives in sessionStorage (cleared when the tab closes)
 // and every admin API call is verified again on the server.
 const $ = (s) => document.querySelector(s);
@@ -106,6 +106,14 @@ function logout() {
   $("#gate").classList.remove("hidden");
 }
 
+function showTab(name) {
+  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  ["qr", "orders", "bills", "menu", "photos", "days"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== name));
+  if (name === "photos") loadPhotos();
+  if (name === "menu") loadMenuEditor();
+  if (name === "days") loadDayRecords();
+}
+
 async function enterAdmin() {
   state = await api("/api/admin/state"); // throws if token invalid/expired
   knownOrderIds = new Set(state.orders.map((o) => o.id));
@@ -113,6 +121,7 @@ async function enterAdmin() {
   updateSoundBtn();
   $("#gate").classList.add("hidden");
   $("#admin").classList.remove("hidden");
+  showTab("orders"); // default page after login: Live orders
   render();
   clearInterval(pollTimer);
   pollTimer = setInterval(refresh, 5000);
@@ -252,11 +261,11 @@ function renderBills() {
 document.addEventListener("click", async (e) => {
   const tab = e.target.closest("[data-tab]");
   if (tab) {
-    document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === tab));
-    ["qr", "orders", "bills", "menu", "photos", "days"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== tab.dataset.tab));
-    if (tab.dataset.tab === "photos") loadPhotos();
-    if (tab.dataset.tab === "menu") loadMenuEditor();
-    if (tab.dataset.tab === "days") loadDayRecords();
+    showTab(tab.dataset.tab);
+    return;
+  }
+  if (e.target.closest("#qr-codes-btn")) {
+    showTab("qr");
     return;
   }
   try {

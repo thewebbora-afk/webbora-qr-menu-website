@@ -26,7 +26,7 @@
   </div>
 </section>
 
-<!-- After login: secondary page — all table QR codes first, then orders & bills. -->
+<!-- After login: Live orders first; table QR codes behind their button/tab. -->
 <section id="admin" class="hidden">
   <header class="topbar">
     <div class="wrap">
@@ -43,22 +43,25 @@
     <div id="waiter-calls"></div>
     <div class="stats" id="stats"></div>
     <nav class="tabs">
-      <button data-tab="qr" class="active">Table QR codes</button>
-      <button data-tab="orders">Live orders</button>
+      <button data-tab="orders" class="active">Live orders</button>
       <button data-tab="bills">Table bills</button>
       <button data-tab="menu">Menu</button>
       <button data-tab="photos">Menu photos</button>
       <button data-tab="days">Day records</button>
+      <button data-tab="qr">Table QR codes</button>
     </nav>
 
-    <div id="tab-qr">
+    <div id="tab-orders">
+      <p style="margin:0 0 14px"><button class="btn gold big" id="qr-codes-btn" type="button">📱 Table QR codes</button></p>
+      <div class="list" id="orders"></div>
+    </div>
+    <div id="tab-bills" class="hidden"><div class="list" id="bills"></div></div>
+
+    <div id="tab-qr" class="hidden">
       <p class="muted">Print each QR and keep it on its table. Scanning opens that table's menu directly
         (<code id="qr-example"></code>). <button class="btn ghost small no-print" id="print-qr">Print QR sheet</button></p>
       <div class="qr-grid" id="qr-grid"></div>
     </div>
-
-    <div id="tab-orders" class="hidden"><div class="list" id="orders"></div></div>
-    <div id="tab-bills" class="hidden"><div class="list" id="bills"></div></div>
 
     <div id="tab-menu" class="hidden">
       <p class="muted">Change prices, mark dishes sold out, delete dishes, or add new ones — customers see it right away. No sheet needed. After adding a dish, add its photo from the <strong>Menu photos</strong> tab.</p>

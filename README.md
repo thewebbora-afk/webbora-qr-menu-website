@@ -7,7 +7,7 @@ No build step.
 ## How it works
 
 - **Homepage (`/`)** — directly asks for the **admin password**. Nothing else is visible before login.
-- **After login** — the first screen shows **all table QR codes** (printable sheet).
+- **After login** — the default screen is **Live orders**; tap the **Table QR codes** button for all table QR codes (printable sheet).
   Each QR encodes the full table URL, e.g. `https://your-site.vercel.app/table/5`,
   so scanning it opens that table's menu directly. Tabs also show **Live orders** and **Table bills**.
 - **Table page (`/table/N`)** — open to customers via QR, no password.
@@ -59,7 +59,7 @@ No build step.
    - `TABLE_COUNT` — number of tables (optional, default `8`)
    - `GOOGLE_SHEET_ID` — optional, for the Google Sheet menu (see below)
 5. **Deploy** (or redeploy after adding env vars — they apply to new deployments).
-6. Open the site URL → homepage asks for the password → log in → print the table QR codes.
+6. Open the site URL → homepage asks for the password → log in → Live orders opens; tap Table QR codes to print them.
 
 ## Deploy on Netlify (alternative)
 
@@ -120,3 +120,6 @@ the built-in sample menu (`lib/menu.mjs`) so ordering never breaks.
 
 Sample note: state is one JSON document — fine for a demo/single restaurant;
 move to a database for high volume.
+
+## Future: bill printing / POS
+Akshaj (2026-12-23): no bill-print feature now. Later, connect the website to whichever billing/POS platform the restaurant already uses for printing bills.
