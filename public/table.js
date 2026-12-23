@@ -153,17 +153,32 @@ async function placeOrder() {
   }
   btn.disabled = true;
   try {
+    // One id per checkout: double-tap / retry after a lost response
+    // replays the same id, and the server returns the same order
+    // instead of creating a duplicate. A changed cart = a new order.
+    const items = [...cart.entries()].map(([id, qty]) => ({ id, qty }));
+    const sig = JSON.stringify({ takeaway, table, contactNumber, items, note: $("#note").value });
+    let pending = null;
+    try { pending = JSON.parse(sessionStorage.getItem("pendingOrder") || "null"); } catch { /* ignore */ }
+    if (!pending || pending.sig !== sig) {
+      const id = (crypto.randomUUID ? crypto.randomUUID()
+        : "ord-" + Date.now() + "-" + Math.random().toString(36).slice(2, 12));
+      pending = { id, sig };
+      try { sessionStorage.setItem("pendingOrder", JSON.stringify(pending)); } catch { /* private mode */ }
+    }
     const res = await fetch("/api/order", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         ...(takeaway ? { takeaway: true, contactNumber } : { table }),
-        items: [...cart.entries()].map(([id, qty]) => ({ id, qty })),
+        items,
         note: $("#note").value,
+        clientOrderId: pending.id,
       }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Could not place the order.");
+    try { sessionStorage.removeItem("pendingOrder"); } catch { /* ignore */ }
     // Keep the private token so this device can re-check its own order.
     sessionStorage.setItem(`order-${data.order.id}`, data.token);
     if (takeaway) {
@@ -329,7 +344,13 @@ function watchTakeawayOrder(orderId, token) {
   const check = async () => {
     try {
       const res = await fetch(`/api/order/${orderId}?token=${encodeURIComponent(token)}`, { cache: "no-store" });
-      if (!res.ok) return; // transient / order cleared at close-day
+      if (res.status === 404) {
+        // Order gone (close-day cleared it): stop polling for good.
+        clearInterval(readyPollTimer);
+        try { localStorage.removeItem("takeawayOrder"); } catch { /* ignore */ }
+        return;
+      }
+      if (!res.ok) return; // transient — next poll retries
       const { order } = await res.json();
       if (order.status === "ready") {
         showReadyPopup(order);
@@ -351,11 +372,36 @@ function watchTakeawayOrder(orderId, token) {
   readyPollTimer = setInterval(check, 2000);
 }
 $("#ready-modal-close").addEventListener("click", () => $("#ready-modal").classList.add("hidden"));
-// Returning takeaway customer (page reload / reopened): resume watching
-// their last order so the ready popup still reaches them.
+// Returning takeaway customer (page reload / reopened): show their
+// order number + bill again (not a blank menu) and resume watching so
+// the ready popup still reaches them. Handed-over orders clear away.
 if (takeaway) {
-  try {
-    const saved = JSON.parse(localStorage.getItem("takeawayOrder") || "null");
-    if (saved?.id && saved?.token) watchTakeawayOrder(saved.id, saved.token);
-  } catch { /* no saved order */ }
+  (async () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("takeawayOrder") || "null");
+      if (!saved?.id || !saved?.token) return;
+      const res = await fetch(`/api/order/${saved.id}?token=${encodeURIComponent(saved.token)}`, { cache: "no-store" });
+      if (!res.ok) { try { localStorage.removeItem("takeawayOrder"); } catch { /* ignore */ } return; }
+      const { order: o } = await res.json();
+      if (o.status === "served") { try { localStorage.removeItem("takeawayOrder"); } catch { /* ignore */ } return; }
+      $("#confirm-items").innerHTML = o.items
+        .map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.price * i.qty)}</li>`).join("");
+      $("#confirm-title").textContent = `🥡 TAKEAWAY · Order #${o.id}`;
+      $("#confirm-breakdown").innerHTML =
+        `<div class="row muted"><span>Subtotal</span><span>${inr(o.subtotal)}</span></div>
+         <div class="row muted"><span>GST (${o.gstPercent}%)</span><span>${inr(o.gstAmount)}</span></div>`;
+      $("#confirm-total").textContent = inr(o.total);
+      $("#confirm-bill").textContent = `Please show order number ${o.id} at the counter and pay ${inr(o.total)}.${o.contactNumber ? ` We may call ${o.contactNumber} to confirm your order.` : ""}`;
+      $("#confirm-status").textContent = o.status === "ready"
+        ? `✅ Order #${o.id} is ready — please collect it from the counter.`
+        : `⏳ Order #${o.id} received — keep this page open, we will pop up here when it is ready.`;
+      $("#confirm-hint").classList.add("hidden");
+      const again = $("#order-more");
+      again.textContent = "Place another order";
+      again.classList.remove("hidden");
+      show("confirm-view");
+      if (o.status === "ready") showReadyPopup(o);
+      watchTakeawayOrder(saved.id, saved.token);
+    } catch { /* offline — menu still loads */ }
+  })();
 }

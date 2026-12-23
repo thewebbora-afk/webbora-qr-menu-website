@@ -51,6 +51,12 @@ No build step.
 - **One running bill per table** — every order at a table adds to the same bill
   until staff **Generate bill** (ordering then pauses for that table) and **Mark paid**.
   After payment the table starts a fresh bill.
+- **No duplicate orders** — each checkout carries one random id; a double-tap
+  or a retry after a lost response returns the same order instead of creating
+  a second one. Order status only moves forward (placed → preparing →
+  ready/served), and double-taps on Generate bill / Mark paid / Close day are
+  harmless no-ops, never errors. Reloading the takeaway page shows the order
+  number + bill again and keeps watching for the ready popup.
 
 ## Security
 
