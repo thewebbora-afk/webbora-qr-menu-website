@@ -47,6 +47,8 @@
     <!-- Takeaway only: contact number so staff can call to confirm -->
     <p class="hidden" id="contact-wrap"><label class="muted" for="contact-number">📞 Your mobile number (required — we will call to confirm your order)</label>
     <input type="tel" id="contact-number" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="e.g. 98765 43210"></p>
+    <!-- Table orders only (never takeaway): shown when admin enabled location check -->
+    <p class="muted hidden" id="location-note">📍 To stop fake orders, your phone may ask for location when you place this table order. If you decline, your order still goes through — staff will just confirm at your table.</p>
     <p><label class="muted" for="note">Note for the kitchen (optional)</label>
     <textarea id="note" rows="2" maxlength="200" placeholder="Less spicy, no onion…"></textarea></p>
     <div class="error" id="checkout-error" role="alert"></div>

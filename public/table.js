@@ -18,6 +18,7 @@ let category = "All";
 let query = "";
 let vegFilter = "all";
 let gstPercent = 0;
+let locationCheckEnabled = false; // table orders only, never takeaway
 const cart = new Map(); // dishId -> qty
 
 function show(view) {
@@ -138,6 +139,25 @@ function normalizeIndianMobile(v) {
   return /^[6-9]\d{9}$/.test(digits) ? `+91${digits}` : null;
 }
 
+// Table orders only: ask the phone for its location once, at order
+// time, so admin can see "at the cafe" vs "placed X km away" (fake
+// orders from a photographed QR). GPS off/denied/slow never blocks
+// the order — it just goes through as "location not shared".
+// Takeaway never asks for location.
+function getTableLocation() {
+  return new Promise((resolve) => {
+    if (takeaway || !locationCheckEnabled || !navigator.geolocation) return resolve(null);
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    setTimeout(() => finish(null), 6000); // never keep a hungry customer waiting
+    navigator.geolocation.getCurrentPosition(
+      (pos) => finish({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
+      () => finish(null),
+      { enableHighAccuracy: true, timeout: 5500, maximumAge: 60000 }
+    );
+  });
+}
+
 async function placeOrder() {
   const btn = $("#place-order");
   $("#checkout-error").textContent = "";
@@ -152,7 +172,11 @@ async function placeOrder() {
     }
   }
   btn.disabled = true;
+  const btnLabel = btn.textContent;
   try {
+    if (!takeaway && locationCheckEnabled) btn.textContent = "📍 Checking location…";
+    const location = await getTableLocation();
+    btn.textContent = "Placing order…";
     // One id per checkout: double-tap / retry after a lost response
     // replays the same id, and the server returns the same order
     // instead of creating a duplicate. A changed cart = a new order.
@@ -170,7 +194,7 @@ async function placeOrder() {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        ...(takeaway ? { takeaway: true, contactNumber } : { table }),
+        ...(takeaway ? { takeaway: true, contactNumber } : { table, ...(location ? { location } : {}) }),
         items,
         note: $("#note").value,
         clientOrderId: pending.id,
@@ -217,6 +241,7 @@ async function placeOrder() {
     $("#checkout-error").textContent = err.message;
   } finally {
     btn.disabled = false;
+    btn.textContent = btnLabel;
   }
 }
 
@@ -274,6 +299,8 @@ $("#order-more").addEventListener("click", () => show("menu-view"));
     const data = await res.json();
     menu = data.menu;
     gstPercent = Number(data.gstPercent) || 0;
+    locationCheckEnabled = !takeaway && data.locationCheck?.enabled === true;
+    if (locationCheckEnabled) $("#location-note").classList.remove("hidden");
     if (!takeaway && table > data.tableCount) {
       $("#table-label").textContent = "This table number does not exist. Please scan the QR on your table.";
       return;

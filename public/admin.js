@@ -253,6 +253,20 @@ function renderWaiterCalls() {
   if (!calls.length) $("#alert-banner").classList.add("hidden");
 }
 
+
+// 📍 Location badge on table orders (takeaway never has one).
+function formatDistance(m) {
+  if (!Number.isFinite(m)) return "";
+  return m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`;
+}
+function locationBadge(lc) {
+  if (lc.status === "at-cafe") return `📍 <strong>At the café</strong> <span class="muted">(${formatDistance(lc.distanceMeters)} away)</span>`;
+  if (lc.status === "far") return `⚠️ 📍 <strong>Placed about ${formatDistance(lc.distanceMeters)} away</strong> <span class="muted">— check this table before preparing</span>`;
+  if (lc.status === "not-shared") return `📍 <span class="muted">Location not shared — please confirm at the table</span>`;
+  if (lc.status === "not-setup") return `📍 <span class="muted">Location check not set up yet (Menu tab)</span>`;
+  return "";
+}
+
 function orderCard(o) {
   const isTakeaway = o.type === "takeaway";
   // Takeaway: Start preparing -> Prepared ✓ (customer gets a popup)
@@ -274,6 +288,7 @@ function orderCard(o) {
       <div class="total">${inr(o.total)}</div>
     </div>
     <ul class="items">${o.items.map((i) => `<li>${i.qty} × ${esc(i.name)} — ${inr(i.price * i.qty)}</li>`).join("")}</ul>
+    ${!isTakeaway && o.locationCheck ? `<p>${locationBadge(o.locationCheck)}</p>` : ""}
     ${isTakeaway && o.contactNumber ? `<p>📞 <a href="tel:${esc(o.contactNumber)}"><strong>${esc(o.contactNumber)}</strong></a> <span class="muted">— call to confirm this order</span></p>` : ""}
     ${o.note ? `<p class="muted">Note: ${esc(o.note)}</p>` : ""}
     ${actions.length ? `<div class="actions">${actions.map((a) => `<button class="btn ${a.gold ? "gold " : ""}small" data-order-status="${o.id}" data-next="${a.next}">${a.label}</button>`).join("")}</div>` : ""}
@@ -478,6 +493,17 @@ async function loadMenuEditor() {
   try {
     const data = await api("/api/admin/menu");
     $("#gst-input").value = data.gstPercent ?? 0;
+    if (data.locationCheck) {
+      $("#loc-mode").value = data.locationCheck.mode || "off";
+      $("#loc-radius").value = String(data.locationCheck.radiusMeters || 300);
+      capturedCafeLocation = data.locationCheck.hasLocation
+        ? { lat: data.locationCheck.lat, lng: data.locationCheck.lng } : null;
+      $("#loc-status").textContent = data.locationCheck.enabled
+        ? `✓ Location check is ON (${data.locationCheck.mode === "block" ? "far table orders blocked" : "far table orders warn you"}, within ${formatDistance(data.locationCheck.radiusMeters)}). Takeaway is never checked.`
+        : data.locationCheck.hasLocation
+          ? "Cafe location saved, but location check is OFF. Choose Warn or Block and Save to turn it on."
+          : "Not set up yet — stand inside the cafe and tap “Use my current location”.";
+    }
     const cats = [...new Set(data.menu.map((m) => m.category || "Menu"))];
     $("#category-list").innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join("");
     box.innerHTML = data.menu.map((item) => `
@@ -502,6 +528,46 @@ async function loadMenuEditor() {
     box.innerHTML = `<div class="card muted">Menu could not load. ${esc(err.message)}</div>`;
   }
 }
+
+
+// ---- Location check settings (table orders only) ----
+let capturedCafeLocation = null;
+$("#loc-capture").addEventListener("click", () => {
+  const status = $("#loc-status");
+  if (!navigator.geolocation) { status.textContent = "This phone/browser does not share location. Please open admin on your phone inside the cafe."; return; }
+  status.textContent = "📍 Getting this phone's location… please allow location if asked.";
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      capturedCafeLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      status.textContent = `✓ Cafe location captured (accuracy about ${Math.round(pos.coords.accuracy)} m). Now choose Warn or Block and tap Save.`;
+      if ($("#loc-mode").value === "off") $("#loc-mode").value = "warn";
+    },
+    () => { status.textContent = "Location was not shared. Please allow location for this site in your phone settings, then tap again."; },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+});
+$("#loc-save").addEventListener("click", async () => {
+  const btn = $("#loc-save");
+  const status = $("#loc-status");
+  btn.disabled = true;
+  try {
+    const data = await api("/api/admin/settings", {
+      method: "POST",
+      body: JSON.stringify({ locationCheck: {
+        mode: $("#loc-mode").value,
+        radiusMeters: Number($("#loc-radius").value),
+        ...(capturedCafeLocation ? { lat: capturedCafeLocation.lat, lng: capturedCafeLocation.lng } : {}),
+      } }),
+    });
+    status.textContent = data.locationCheck.enabled
+      ? `✓ Saved — location check ON for table orders (${data.locationCheck.mode === "block" ? "far orders blocked" : "far orders warn you"}). Takeaway orders are never checked.`
+      : "✓ Saved — location check is OFF.";
+  } catch (err) {
+    status.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 $("#add-item-form").addEventListener("submit", async (e) => {
   e.preventDefault();
