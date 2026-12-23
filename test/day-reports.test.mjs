@@ -1,5 +1,5 @@
 // Daily reports: auto-delete 7 days after close (today's in 7 days,
-// tomorrow's in 8), download per day / all as CSV or JSON before that.
+// tomorrow's in 8), download per day / all as DOCX (primary) or CSV.
 // Run: npm test (in-memory storage)
 process.env.QR_STORAGE = "memory";
 process.env.ADMIN_PASSWORD = "test-admin-password";
@@ -26,10 +26,11 @@ async function call(method, path, { body, token, ip = "1.2.3.4" } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const res = await handler(req, { ip });
-  const text = await res.text();
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const text = new TextDecoder().decode(bytes);
   let data = {};
-  try { data = JSON.parse(text); } catch { /* CSV */ }
-  return { status: res.status, data, text, headers: res.headers };
+  try { data = JSON.parse(text); } catch { /* CSV / DOCX */ }
+  return { status: res.status, data, text, bytes, headers: res.headers };
 }
 
 const login = await call("POST", "/api/admin/login", { body: { password: "test-admin-password" } });
@@ -77,9 +78,26 @@ check("CSV download headers + filename",
 check("CSV has summary, table, takeaway and items (quoted)",
   csv.text.includes("Total sales (INR),200") && csv.text.includes("Table 1,120") &&
   csv.text.includes("TAKEAWAY,80") && csv.text.includes('"Dish, ""Special"" 2",2,200'));
-const jsonOne = await call("GET", "/api/admin/day-records/download?id=2&format=json", { token });
-check("JSON download has the record + expiry",
-  jsonOne.status === 200 && jsonOne.data.record.id === 2 && Boolean(jsonOne.data.record.expiresAt));
+const docxOne = await call("GET", "/api/admin/day-records/download?id=2&format=docx", { token });
+check("DOCX download headers + filename",
+  docxOne.status === 200 &&
+  /wordprocessingml\.document/.test(docxOne.headers.get("content-type")) &&
+  /daily-report-.*\.docx/.test(docxOne.headers.get("content-disposition")));
+const eocd = docxOne.bytes.slice(-22);
+check("DOCX is a valid ZIP package (local + end-of-central-directory, required parts)",
+  docxOne.bytes[0] === 0x50 && docxOne.bytes[1] === 0x4b &&
+  docxOne.bytes[2] === 0x03 && docxOne.bytes[3] === 0x04 &&
+  eocd[0] === 0x50 && eocd[1] === 0x4b && eocd[2] === 0x05 && eocd[3] === 0x06 &&
+  (eocd[10] | (eocd[11] << 8)) === 3 &&
+  docxOne.text.includes("[Content_Types].xml") &&
+  docxOne.text.includes("_rels/.rels") &&
+  docxOne.text.includes("word/document.xml"));
+check("DOCX document.xml has summary, tables, items (XML-escaped)",
+  docxOne.text.includes("Daily report") && docxOne.text.includes("Total sales:") &&
+  docxOne.text.includes("TAKEAWAY") &&
+  docxOne.text.includes("Dish, &quot;Special&quot; 2"));
+const jsonGone = await call("GET", "/api/admin/day-records/download?id=2&format=json", { token });
+check("JSON format removed -> 400", jsonGone.status === 400);
 const gone = await call("GET", "/api/admin/day-records/download?id=1&format=csv", { token });
 check("expired report download -> 404", gone.status === 404);
 const badFormat = await call("GET", "/api/admin/day-records/download?id=2&format=pdf", { token });
@@ -97,9 +115,15 @@ check("download-all CSV has both kept days",
   allCsv.status === 200 && allCsv.text.includes("daily") === false &&
   (allCsv.text.match(/Auto-deletes after/g) || []).length >= 1 &&
   allCsv.text.includes(",200,") && allCsv.text.includes("Masala Chai"));
-const allJson = await call("GET", "/api/admin/day-records/download?all=1&format=json", { token });
-check("download-all JSON has both kept days, expired excluded",
-  allJson.status === 200 && allJson.data.records.length === 2 &&
-  allJson.data.records.every((r) => r.id !== 1));
+const allDocx = await call("GET", "/api/admin/day-records/download?all=1&format=docx", { token });
+check("download-all DOCX has both kept days, expired excluded",
+  allDocx.status === 200 &&
+  /daily-reports-all\.docx/.test(allDocx.headers.get("content-disposition")) &&
+  (allDocx.text.match(/Daily report —/g) || []).length === 2 &&
+  allDocx.text.includes("Masala Chai"));
+const defaultDocx = await call("GET", "/api/admin/day-records/download?all=1", { token });
+check("no format defaults to DOCX (primary)",
+  defaultDocx.status === 200 &&
+  /wordprocessingml\.document/.test(defaultDocx.headers.get("content-type")));
 
 console.log(`\nAll ${passed} day-report checks passed.`);
