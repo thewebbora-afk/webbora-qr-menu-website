@@ -125,7 +125,7 @@ async function enterAdmin() {
   showTab("orders"); // default page after login: Live orders
   render();
   clearInterval(pollTimer);
-  pollTimer = setInterval(refresh, 5000);
+  pollTimer = setInterval(refresh, 1000);
 }
 
 async function refresh() {
