@@ -11,15 +11,31 @@ let knownOrderIds = null; // null until first load (old items never chime)
 let knownCallIds = null;
 let soundOn = localStorage.getItem("adminSound") !== "off";
 let audioCtx = null;
+let alertRepeatTimer = null;
+let refreshInFlight = false;
 const BASE_TITLE = document.title;
 let titleTimer = null;
 
 function updateSoundBtn() {
   $("#sound-toggle").textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
 }
+function audioReady() {
+  return !!audioCtx && audioCtx.state === "running";
+}
 function unlockAudio() {
+  // Must run inside a user gesture (tap/click/key): browsers keep an
+  // AudioContext created or resumed outside a gesture "suspended", and a
+  // resume() promise queued then only resolves on the NEXT tap -- which is
+  // why the new-order chime used to blast out when staff tapped Prepared.
   if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no audio */ } }
-  if (audioCtx?.state === "suspended") audioCtx.resume().catch(() => {});
+  if (!audioCtx) return;
+  if (audioCtx.state !== "running") audioCtx.resume().catch(() => {});
+  try { // silent buffer: fully unlocks audio on iOS Safari
+    const src = audioCtx.createBufferSource();
+    src.buffer = audioCtx.createBuffer(1, 1, 22050);
+    src.connect(audioCtx.destination);
+    src.start(0);
+  } catch { /* ignore */ }
 }
 function tone(freq, start, dur, gainPeak = 0.9) {
   if (!audioCtx) return;
@@ -33,16 +49,46 @@ function tone(freq, start, dur, gainPeak = 0.9) {
   osc.connect(gain).connect(audioCtx.destination);
   osc.start(t); osc.stop(t + dur + 0.05);
 }
-async function chime(kind) {
-  if (!soundOn) return;
-  unlockAudio();
-  if (!audioCtx) return;
-  if (audioCtx.state === "suspended") { try { await audioCtx.resume(); } catch { /* still locked */ } }
+async function chime(kind, label = "") {
+  if (!soundOn) return false;
+  if (!audioReady()) {
+    // Audio is still locked (no tap yet on this page, or the browser
+    // suspended it). Try a quick resume, but NEVER queue tones behind a
+    // pending resume(): they would only sound on the next tap (e.g. the
+    // Prepared button) instead of when the order arrives.
+    if (audioCtx) {
+      await Promise.race([
+        audioCtx.resume().catch(() => {}),
+        new Promise((r) => setTimeout(r, 300)),
+      ]);
+    }
+    if (!audioReady()) {
+      showBanner(`🔇 New order${label ? " — " + label : ""}! Tap anywhere once to enable the order sound.`);
+      return false;
+    }
+  }
   if (kind === "waiter") { // bell: three bright rings
     [0, 0.4, 0.8, 1.2, 1.6].forEach((t) => { tone(1568, t, 0.55); tone(2093, t, 0.4, 0.45); tone(1046, t, 0.55, 0.5); });
   } else { // new order: loud two-tone, three rounds so staff hear it
     [0, 0.7, 1.4, 2.1].forEach((t) => { tone(880, t, 0.45); tone(1318, t + 0.2, 0.55); tone(1760, t + 0.2, 0.4, 0.4); });
   }
+  return true;
+}
+function stopAlertRepeat() {
+  clearInterval(alertRepeatTimer);
+  alertRepeatTimer = null;
+}
+async function alertSound(kind, label = "") {
+  // Ring on arrival, then repeat every 6s (up to 4 more times) until staff
+  // tap anywhere to acknowledge -- a single chime is easy to miss in a kitchen.
+  stopAlertRepeat();
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if (!(await chime(kind, label))) return;
+  let repeats = 0;
+  alertRepeatTimer = setInterval(async () => {
+    if (++repeats > 4 || !soundOn || !audioReady()) { stopAlertRepeat(); return; }
+    await chime(kind);
+  }, 6000);
 }
 function flashTitle(text) {
   clearInterval(titleTimer);
@@ -55,9 +101,17 @@ function showBanner(text) {
   b.textContent = text;
   b.classList.remove("hidden");
 }
-document.addEventListener("click", () => { // any tap unlocks audio + stops flashing
-  if (soundOn) unlockAudio();
-  clearInterval(titleTimer); document.title = BASE_TITLE;
+for (const evt of ["pointerdown", "touchstart", "keydown", "click"]) {
+  document.addEventListener(evt, () => { // any tap unlocks audio + acknowledges alerts
+    if (soundOn) unlockAudio();
+    stopAlertRepeat();
+    clearInterval(titleTimer); document.title = BASE_TITLE;
+  }, { passive: true });
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (soundOn && audioCtx && audioCtx.state !== "running") audioCtx.resume().catch(() => {});
+  if (token) refresh(); // catch orders that arrived while tab was hidden
 });
 
 async function api(path, options = {}) {
@@ -66,7 +120,7 @@ async function api(path, options = {}) {
     headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(options.headers || {}) },
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  if (!res.ok) { const err = new Error(data.error || "Something went wrong."); err.status = res.status; throw err; }
   return data;
 }
 
@@ -126,9 +180,24 @@ async function enterAdmin() {
   render();
   clearInterval(pollTimer);
   pollTimer = setInterval(refresh, 1000);
+  if (soundOn && !audioReady()) {
+    // Returning session (no login tap): browsers block sound until a tap.
+    showBanner("🔊 Tap anywhere once to enable the new-order sound.");
+  }
+  // An order that arrived seconds ago (e.g. while this page was loading)
+  // still rings instead of being silently treated as "old".
+  const fresh = state.orders.filter((o) => o.status === "placed" && Date.now() - new Date(o.createdAt).getTime() < 60000);
+  if (fresh.length) {
+    const tables = fresh.map((o) => (o.type === "takeaway" ? `🥡 TAKEAWAY #${o.id}` : `Table ${o.table}`)).join(", ");
+    showBanner(`🧾 New order — ${tables}`);
+    flashTitle(`🧾 New order — ${tables}`);
+    alertSound("order", tables);
+  }
 }
 
 async function refresh() {
+  if (refreshInFlight) return; // polls must not overlap / double-detect
+  refreshInFlight = true;
   try {
     state = await api("/api/admin/state");
     const newOrders = state.orders.filter((o) => knownOrderIds && !knownOrderIds.has(o.id));
@@ -136,21 +205,23 @@ async function refresh() {
     knownOrderIds = new Set(state.orders.map((o) => o.id));
     knownCallIds = new Set((state.waiterCalls || []).map((c) => c.id));
     if (newCalls.length) {
-      chime("waiter");
       const tables = newCalls.map((c) => `Table ${c.table}`).join(", ");
       showBanner(`🔔 Waiter called — ${tables}`);
+      alertSound("waiter", tables);
       flashTitle(`🔔 Waiter called — ${tables}`);
       showWaiterPopup(newCalls);
     }
     if (newOrders.length) {
-      chime("order");
       const tables = newOrders.map((o) => (o.type === "takeaway" ? `🥡 TAKEAWAY #${o.id}` : `Table ${o.table}`)).join(", ");
       showBanner(`🧾 New order — ${tables}`);
+      alertSound("order", tables);
       flashTitle(`🧾 New order — ${tables}`);
     }
     render();
-  } catch {
-    logout();
+  } catch (err) {
+    if (err.status === 401) logout(); // transient network errors: keep polling
+  } finally {
+    refreshInFlight = false;
   }
 }
 
@@ -490,7 +561,7 @@ $("#waiter-modal-done").addEventListener("click", async () => {
 
 // ---- Day records: close day, view past summaries ----
 // Reports auto-delete 7 days after the day is closed; download
-// buttons (per day + all, CSV/JSON) save a copy before deletion.
+// buttons (per day + all, DOCX primary / CSV) save a copy before deletion.
 async function downloadReport(path, filename) {
   const res = await fetch(path, { headers: { authorization: `Bearer ${token}` } });
   if (!res.ok) {
@@ -516,8 +587,8 @@ async function loadDayRecords() {
         <summary style="cursor:pointer"><strong>${esc(r.date)}</strong> · ${r.totalOrders} orders · ${inr(r.totalSales)} sales${r.gstCollected ? ` · GST ${inr(r.gstCollected)}` : ""}</summary>
         <p class="muted">Closed ${new Date(r.closedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}${r.expiresAt ? ` · ⏳ auto-deletes ${new Date(r.expiresAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : ""}</p>
         <p style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn gold small" type="button" data-download-report="${r.id}" data-format="docx" data-date="${esc(r.date)}">⬇ Download DOCX</button>
           <button class="btn ghost small" type="button" data-download-report="${r.id}" data-format="csv" data-date="${esc(r.date)}">⬇ Download CSV</button>
-          <button class="btn ghost small" type="button" data-download-report="${r.id}" data-format="json" data-date="${esc(r.date)}">⬇ Download JSON</button>
         </p>
         <h4 style="color:var(--green);margin:10px 0 4px">Per-table totals</h4>
         <ul class="items">${Object.entries(r.perTable).sort((a,b)=>String(a[0]).localeCompare(String(b[0]), undefined, {numeric:true})).map(([t, amt]) => `<li>${t === "TAKEAWAY" ? "🥡 TAKEAWAY" : `Table ${esc(t)}`} — ${inr(amt)}</li>`).join("") || "<li>No orders</li>"}</ul>
@@ -541,7 +612,7 @@ document.addEventListener("click", async (e) => {
       `daily-report-${btn.dataset.date}.${btn.dataset.format}`);
   } catch (err) { alert(err.message); } finally { btn.disabled = false; }
 });
-for (const format of ["csv", "json"]) {
+for (const format of ["docx", "csv"]) {
   $(`#download-all-${format}`).addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;

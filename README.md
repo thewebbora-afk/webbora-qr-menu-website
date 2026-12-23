@@ -19,7 +19,7 @@ No build step.
   number** (10 digits starting 6–9, `+91`/`0` prefix accepted, stored as `+91XXXXXXXXXX`) —
   it is shown in admin **Live orders** and on the takeaway bill as a tap-to-call link so staff
   can **call to confirm** the order (stops fake orders from home), and it is kept in the daily
-  report (admin view + CSV/JSON download) until that report auto-deletes. Table orders don't
+  report (admin view + DOCX/CSV download) until that report auto-deletes. Table orders don't
   need a number. After placing the order the customer directly sees their
   **order number + GST bill** (items, subtotal, GST, total). The order appears in admin
   **Live orders** labelled **🥡 TAKEAWAY** with its order number; each takeaway order is its own
@@ -31,8 +31,12 @@ No build step.
 - **Call waiter** — customers tap **🔔 Call waiter** under the search bar;
   admin sees the call prominently (table + time) with a Done button.
   One call per table per minute (rate-limited).
-- **Sound alerts** — admin chimes on new orders and waiter calls
-  (different tone), with a 🔊 Sound on/off toggle, banner and flashing tab title.
+- **Sound alerts** — admin chimes loudly the moment a new table/takeaway
+  order or waiter call arrives (different tone for waiter), repeating every
+  6 seconds until staff tap anywhere to acknowledge, with a 🔊 Sound on/off
+  toggle, banner and flashing tab title. Browsers block sound until the page
+  gets one tap, so after opening admin tap anywhere once (or use 🔔 Test
+  sound) to enable it; a banner reminds staff if sound is still locked.
 - **Menu tab (admin)** — change prices, mark sold out, delete/restore dishes,
   and add new items (name, price, category, veg/non-veg, description) without
   touching the Google Sheet. The sheet stays the base menu; admin edits merge
@@ -42,7 +46,7 @@ No build step.
   **auto-deletes 7 days after it was closed** (today's report in 7 days,
   tomorrow's in 8 days, and so on); cleanup runs when admin opens/downloads
   Day records or closes a day, and expired reports are never shown. Use the
-  **⬇ Download CSV / JSON** button on a report, or **Download all reports**,
+  **⬇ Download DOCX / CSV** button on a report, or **Download all reports**,
   to save a copy before it deletes.
 - **One running bill per table** — every order at a table adds to the same bill
   until staff **Generate bill** (ordering then pauses for that table) and **Mark paid**.
